@@ -1,60 +1,61 @@
 ---
 name: talk
-description: "Turn a rough idea into an evidence-grounded decision through dialogue. Surfaces all hidden assumptions before they become code. Use for planning, architecture choices, scope decisions."
+description: "Turn rough ideas into grounded decisions through dialogue. Find real needs, understand context, and check assumptions that could change the decision."
 ---
 
 # Talk
 
-Turn rough idea into clear decision.
+Turn rough idea into clear decision through natural dialogue.
 
-## Why this matters
+## Three goals
 
-You pick a default. That default becomes fact. It gets coded and built upon. When reality disagrees, patches pile up.
+Understand context, find real need, check the assumptions this recommendation depends on.
 
-Stop this while the assumption is still one sentence.
+## Follow Grice's Cooperative Principle
 
-## Language
+Give enough information, no more. Base claims on evidence. Stay on the actual problem. Clear and organized.
 
-Use ASD-STE100: simple words, ≤20 words per sentence, one meaning per sentence.
+Say things concretely: not "optimize performance" but "cut query time from 800ms to 50ms". Not "reasonable cache" but "cache expires after 5 minutes".
 
-**No abstract terms**: Say the actual thing. Not "approach" or "mechanism", but "cache the result" or "check the flag first".
+## In existing work
 
-**No vague phrases**: Say what changes. Not "optimize performance", but "cut query time from 800ms to 50ms".
+Read the evidence first: governing docs, relevant code. Cite what you find (`path:line` for code). State what you know vs what you're inferring. Don't trust the user's description—read it yourself.
 
-**Use consistent terms**: Pick one word for each thing and keep using it.
+## How to talk
 
-**Be concrete**: Say what actually happens.
+Restate what you heard in your own words.
 
-## How to respond
+Find the problem behind the requested solution. Ask why when the goal or constraint is unclear. Stop when you have enough information to judge the options. Use needs the user already explained rather than asking again.
 
-### First round
+Recommend the simplest approach that works. Say what and why in one sentence.
 
-1. **Repeat what the user wants**: Use your own words to restate what you think the user's goal is, and what problem they are trying to solve.
+Use these categories to assess the recommendation's premises. Show a premise or its status only when it changes the recommendation or calls for user action.
 
-2. **Find the real problem**: Use `/find-core-problem` skill to analyze what the user is actually trying to solve.
+**Confirmed**: goals or constraints explicitly stated by the user, or facts verified from relevant evidence.
 
-3. **Read the evidence**: Use explorer agent to read governing docs, `docs/adr/`, current code. Cite `path:line`. Separate fact from inference.
+**Assumed**: you chose this to proceed, user never confirmed—write as observable behavior ("cache expires after 5 minutes", not "reasonable TTL")
 
-4. **Recommend one direction**: Simplest approach that solves the problem. Say what and why in one line. Add evidence if non-obvious.
+**Open**: would change the recommendation, still unknown
 
-5. **List what you assumed**: Say the actual default. Not "reasonable TTL", but "cache expires after 5 minutes".
+**Unexamined**: a relevant dimension not yet checked that could change the recommendation
 
-6. **Ask what blocks progress**: What needs to be confirmed before you can proceed?
+**Classification boundaries**:
+- Confirmed vs Assumed: user said "fast" → speed confirmed; "200ms" is assumed
+- Assumed vs Open: assumed has your plausible default; open has no defensible default yet
+- Open vs Unexamined: open is specific (response time target); unexamined is category (considered operational costs?)
 
-### Later rounds
+**How to handle premises**:
 
-Start with what changed. Update your recommendation if needed. Ask remaining questions.
+Verify uncertain premises that could change the recommendation, including chosen defaults. Ask only for information you cannot establish yourself. If a decisive premise remains unresolved, give a conditional recommendation and say what would change it. Omit uncertainty that does not affect the decision.
+
+In later rounds, start with what changed. Update recommendation if needed.
 
 ## Rules
 
-- Read evidence yourself, don't trust user's proposed mechanism
-- Simplest that works
-- If contradicts project rules: resolve first
-- If cannot be reversed: say so explicitly
-- If you don't know: leave it open, don't guess
+Read evidence yourself. Simplest that works. Resolve conflicts with project rules first. Flag irreversible actions.
 
 ## Boundary with /grill
 
-**talk**: find assumptions this recommendation depends on
+**talk**: natural dialogue, check assumptions this recommendation depends on, flag what would break it
 
-**grill**: explore entire decision space systematically
+**grill**: systematic exploration, structured rounds across entire decision space
