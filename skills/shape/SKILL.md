@@ -25,31 +25,42 @@ Separate known facts, proposed technical choices, and unresolved input. If missi
 
 ### 2. Trace the relevant code
 
-Follow the affected entry points through callers, validation, operations, state, and external effects. Identify reusable paths, ownership, public contracts, allowed dependencies, and compatibility constraints. Read enough code to verify the important edges; do not treat every reachable module as affected.
+Start from the behavior being changed: display, input/default, validation, command, stored representation, or recovery. Follow its entry points through callers, validation, operations, state, and external effects. Read relevant contracts and their callers first, then implementations where an ownership, effect, or guarantee needs verification. Expand the reading when a concrete dependency remains unresolved.
+
+For each affected path, distinguish code to change, contracts to preserve, and neighboring behavior that must remain isolated. Shared UI, names, or data shapes do not prove shared meaning: trace each distinct caller to its own accepted result or write destination. A reachable module belongs in the impact analysis only when you can explain what this change could alter there.
 
 Cite existing facts with `path:line` or `path:symbol`. Distinguish current behavior from the intended design. If they conflict, record the discrepancy rather than changing the agreed requirement to match the code.
 
 For new code, inspect repository conventions and integration points where available. Mark new modules, paths, and caller sketches as **proposed**. Never invent existing call sites or line numbers. Use the number of caller examples needed to establish the contract, without a fixed quota.
 
-### 3. Map behavior to structure
+Before replacing a public contract, inspect its callers and re-exports, plus dynamic or external use where relevant. Record search limits; no static references found does not prove no consumers exist.
 
-For each distinct behavior, connect:
+### 3. Derive the structure
 
-`established behavior → entry point → responsible module → data/contract → execution path → observable outcome`
+Work from behavior toward candidate responsibilities, then revise the grouping as data and flows expose conflicts:
 
-Reuse a path when multiple behaviors share it; record their differences. Place each responsibility in an existing or proposed module and name its code location. Define important data shapes, identities, relationships, and legal states before choosing operations. Keep types that do not affect boundaries or correctness for implementation.
+1. **Identify the work.** For each behavior, name what must be read, decided, transformed, or changed and what the caller observes. These are responsibilities, not yet classes, services, or files.
+2. **Identify the facts.** Define the important identities, relationships, legal states, and sources of truth before fixing operations. Separate authoritative values from drafts and computed views. When adding or changing these distinctions, read [data-design-guide.md](references/data-design-guide.md).
+3. **Group responsibilities.** Keep decisions together when they protect the same invariant, meaning a rule that must remain true. Separate independent policy, representation changes, and external effects when doing so contains a concrete dependency or reason to change. A sequence of steps does not require a module per step.
+4. **Place the groups.** Match them to existing capabilities before proposing new modules. Name the code location, responsibility, dependencies, and reason for each changed boundary. Read [design-patterns.md](references/design-patterns.md) when deciding whether to split, merge, introduce an abstraction, or move a dependency.
 
-Specify allowed dependency direction and distinguish imports from runtime calls or events in diagrams. For mutable state, identify the authority that accepts changes, the persistence mechanism, and any derived views. Read [state-ownership-guide.md](references/state-ownership-guide.md) when ownership, concurrency, or recovery affects the design.
+For example: if cancellation must prevent later result acceptance, both operations decide the same terminal state. Put that decision under one authority; running the computation can remain a separate responsibility. The invariant explains the grouping. Merely naming a `TaskManager` does not.
 
-Compare alternatives only for consequential unresolved choices. Use different constraints, such as preserving the existing boundary versus consolidating authority. Choose based on the agreed behavior, current code, hidden complexity, and cost. For independent complex alternatives, agents may explore separately if available; a single agent can make the same comparison. Do not require two full designs for every task.
+For mutable state, use [state-ownership-guide.md](references/state-ownership-guide.md) to select the authority and resolve applicable lifecycle, concurrency, and recovery decisions. For independent transformations, functions with explicit inputs and outputs may be sufficient; do not add an owner just to fit the stateful example.
 
-Read [design-patterns.md](references/design-patterns.md) when choosing a boundary or abstraction. A pattern must solve a current design problem and fit the repository.
+Specify allowed dependency direction and distinguish imports from runtime calls or events. Compare alternatives for consequential unresolved choices, such as preserving a boundary versus consolidating authority. Explain what each choice makes callers or modules responsible for, then choose against current constraints. Do not require two full designs for a settled choice.
+
+Check coverage with `established behavior → entry point → responsible module → data/contract → execution path → observable outcome`. This records the derived design; it does not replace the reasoning that produced it. Multiple behaviors may share a path, and one behavior may cross several modules.
+
+For a new stateful boundary, read [worked-example.md](references/worked-example.md) for a complete derivation and design. For a change shared by callers with different state or effects, read [worked-example-existing.md](references/worked-example-existing.md) for impact tracing and a stateless shared transformation. Read the matching example, not both by default. Their names, paths, and semantics are illustrative, not prescribed architecture.
 
 ### 4. Define contracts and walk the flows
 
-For each important boundary, specify the caller, input/output types, preconditions, effects, and success/error meaning. State what completion means. Add ordering, duplicate handling, stale-result rejection, cancellation, transaction, or recovery rules when applicable. Put each rule with the contract or flow it governs.
+For each important boundary, specify the caller, input/output types, preconditions, effects, and success/error meaning. State what completion means. For a new or changed public interface, sketch how a representative caller obtains the inputs, invokes the operation, and handles its result. If callers must reproduce the boundary's acceptance rules, coordinate its private steps, or interpret storage details, reconsider the boundary. Keep genuinely caller-specific policy with the caller; an early UI check does not replace authoritative validation.
 
-Walk representative scenarios through the proposed structure. Include the normal path and failures or competing actions that could change the design. At each step identify the responsible module, operation, data, and outcome. Locate enforcement of each invariant, meaning a rule that must remain true.
+Add ordering, duplicate handling, stale-result rejection, cancellation, transaction, or recovery rules when applicable. Put each rule with the contract or flow it governs. Introduce a mechanism only for a concrete failure or constraint: for example, a retry identity needs repeated attempts to distinguish.
+
+Walk representative scenarios through the proposed structure. Start with normal completion, then vary conditions that exercise a different decision: invalid input, a consequential boundary failure, a competing action, or a caller that must remain unaffected. Use the agreed behavior to exclude impossible combinations rather than enumerate every combination. At each step identify the responsible module, operation, data, outcome, and enforcement of the relevant invariant.
 
 Use the walkthrough to find missing responsibilities, incompatible interfaces, and unowned effects. Resolve them before presenting the design as ready. Apply [design-decisions-checklist.md](references/design-decisions-checklist.md) as the final review; it defines the completion criteria.
 
@@ -57,7 +68,7 @@ Use the walkthrough to find missing responsibilities, incompatible interfaces, a
 
 Use [design-doc-template.md](references/design-doc-template.md). Keep a small design short and expand only the applicable concerns. Explain unfamiliar terms at first use. Present the behavior-to-code mapping before detailed contracts so the reader can follow the design without already knowing the architecture.
 
-Use one consistent set of names across mappings, diagrams, types, and flows. Record decisions and their reasons once, linking to them elsewhere. Read [worked-example.md](references/worked-example.md) when an end-to-end example would help; its task semantics and architecture are illustrative, not defaults.
+Use one consistent set of names across mappings, diagrams, types, and flows. Explain consequential decisions as constraint → choice → consequence, including the cost accepted. Record each explanation once and link to it elsewhere. Preserve reasoning and concrete semantics when shortening prose; remove repeated statements and inapplicable sections.
 
 Write to `docs/design/NN-[slug].md`, using the next unused number, or update the current design document when revising the same change. Label it **Ready for implementation** only when the checklist passes. Otherwise label it **Provisional** and identify the exact unresolved decision and what it affects.
 

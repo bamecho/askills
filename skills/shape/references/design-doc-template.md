@@ -17,13 +17,17 @@ Describe the selected structure and the main reason for it in a short paragraph.
 |---|---|---|---|---|
 | A behavior from the inputs | Existing or proposed | Path and responsibility | Defined below or linked | Observable result |
 
-Group behaviors that share a path; preserve meaningful differences. Do not add product behavior to fill the table.
+Group behaviors that share a path; preserve meaningful differences. A row may cross several modules. Do not add product behavior to fill the table.
+
+For existing code, identify which paths change, which contracts remain compatible, and which neighboring callers must stay isolated. Explain the effect of the shared edit on each distinct caller; avoid listing every reachable file.
 
 ## Structure and data
 
-Draw the relevant modules and label the arrows as imports, calls, or events. Identify which parts are reused, changed, or new. Explain responsibilities and dependency rules that the drawing cannot show.
+Draw the relevant modules and label the arrows as imports, calls, or events. Identify which parts are reused, changed, or new. Explain responsibilities and dependency rules that the drawing cannot show. Identify where parts are constructed and connected when this is a consequential integration choice.
 
-Define the key types, identities, relationships, and legal states. Reference existing types where sufficient. Include only fields that affect the design.
+Explain the decisive grouping in plain language: which behavior or invariant puts these operations together, and which independent responsibility or dependency justifies a boundary. Link to the decisions below if they already contain that explanation.
+
+Define the key types, identities, relationships, and legal states. Reference existing types where sufficient. Include fields that affect decisions, correctness, or boundaries. Explain conversions between representations, including who validates them and how invalid input is reported.
 
 For stateful designs:
 
@@ -41,7 +45,7 @@ For each important interface, show its signature or message shape and explain:
 - What can fail and what state remains after failure.
 - Applicable concurrency, ordering, duplicate, stale-result, and retry rules.
 
-Include a concise caller sketch if it clarifies use. Label sketches as proposed; cite an existing caller only when it actually exists.
+For a new or changed public interface, include a concise caller sketch showing inputs, invocation, and outcome handling. Several callers with the same usage can share a sketch; show differences that change policy or effects. Label sketches as proposed; cite an existing caller only when it actually exists.
 
 ## Execution walkthrough
 
@@ -53,7 +57,7 @@ Trace a representative behavior through the named modules and operations. Add fa
 
 ## Consequential decisions
 
-For each real tradeoff, explain the choice, its reason grounded in current constraints, and the viable alternative rejected. Omit alternatives when there was no consequential choice. Avoid repeating the summary or describing speculative extension points.
+For each real tradeoff, explain the constraint, the choice it favors, the consequence and cost accepted, and the viable alternative rejected. Omit alternatives when there was no consequential choice. Avoid repeating the summary or describing speculative extension points.
 
 Record compatibility behavior that must survive the change. A detailed rollout plan belongs to implementation planning.
 
