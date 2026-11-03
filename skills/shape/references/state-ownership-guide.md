@@ -1,358 +1,51 @@
-# State Ownership Guide
+# State Ownership and Time
 
-State ownership is central to maintainable design. This guide helps identify owners, avoid split ownership, and structure state flow.
+Read when mutable state, asynchronous work, or recovery affects the design.
 
-## What is State Ownership?
+## Name the authority
 
-**State owner**: The single module/component that has the authority to mutate a piece of state.
+The authority decides whether a proposed state change is legal. Identify the module and operation that make that decision, not just the object or database that stores the value.
 
-- **One owner per state**: Only one module accepts writes
-- **Others read or command**: Other modules read through interface or send commands to the owner
-- **No shared mutation**: Multiple modules never coordinate writes to shared mutable state
+Distinguish:
 
-## Why It Matters
+| Role | Question |
+|---|---|
+| Authority | Who accepts commands and enforces legal transitions? |
+| Storage | Who writes durable data under that authority's rules? |
+| Derived view | Who computes a cache, projection, or UI snapshot, and from what source? |
+| Local draft | Who owns uncommitted input, and when is it submitted? |
 
-Clear ownership prevents:
-- **Split brain**: Two modules thinking they're authoritative, leading to inconsistency
-- **Coordination complexity**: Distributed locking, consensus protocols, complex synchronization
-- **Race conditions**: Concurrent writes with unclear precedence
-- **Debugging nightmares**: "Who changed this value?"
+A service and its repository can implement one authoritative command path. They do not become competing authorities merely because both participate in a write. Conversely, calling runtime and persisted copies “different state” does not resolve synchronization: specify commit ordering, failure behavior, and restoration after restart when applicable.
 
-## Identifying State Owners
+## Define the lifecycle and access
 
-Ask these questions:
+Name how state is created, read, changed, and released. Return immutable values, copies, or snapshots when callers must not mutate the authority's data. A getter returning an internal mutable reference does not enforce read-only access. A shallow readonly type does not protect nested mutable objects.
 
-### 1. What is the state?
-
-Be specific:
-- ✓ "User session (userId, token, expiresAt)"
-- ✗ "Authentication stuff"
+Choose query returns, direct calls, commands, or events to fit the interaction. A state change does not automatically need an event bus. If events are needed, state who publishes them and whether they mean acceptance, completion, or a durable commit.
 
-### 2. Who can mutate it?
+## Resolve time at the operation that enforces it
 
-Trace write operations:
-```typescript
-// Who calls this?
-session.update(newToken)
-sessionStore.save(session)
-```
+Single ownership is a logical responsibility; it does not by itself prevent concurrent handlers, processes, or workers from racing.
 
-### 3. Who should be authoritative?
+For applicable concerns, record:
 
-Pick based on:
-- **Business logic location**: Where are the rules?
-- **Consistency boundary**: What must stay consistent together?
-- **Lifecycle owner**: Who creates and destroys this state?
+| Concern | Required design decision |
+|---|---|
+| Concurrent commands | Ordering or conflict rule, and the operation that enforces it |
+| Duplicate delivery | Request identity, retention scope, and repeated-call result |
+| Stale work | Version or attempt identity and the acceptance check |
+| Cancellation | When cancellation takes effect, what it stops, and what it cannot undo |
+| Partial failure | Which effects may already have happened and who resolves the remaining state |
+| Persistence | Commit boundary and behavior if storage fails |
+| Recovery | Authoritative recovery source, replay/resume boundary, and reconciliation |
+| Derived state | Refresh rule, allowed staleness, and how it is rebuilt |
 
-### 4. How do others access it?
+Select a mechanism justified by the deployment and consistency needs: serialized in-process transitions, conditional writes, a transaction, or another existing mechanism. Do not prescribe distributed coordination for a local operation, or assume a local owner resolves distributed concurrency.
 
-- **Read-only access**: Through getter/query
-- **Write requests**: By sending command/event to owner
-- **Notifications**: Owner emits events about state changes
+Specify transport behavior from the actual clients and requirements. Desktop, mobile, and web do not imply particular delivery guarantees.
 
-## Ownership Patterns
+## Show one connected path
 
-### Pattern 1: Service Owns State
+`caller → authoritative command → legal transition → result`
 
-```
-┌─────────────────┐
-│  UserService    │ ← Owner
-│  - _sessions    │ ← Private state
-│  + login()      │ ← Mutations
-│  + logout()     │
-│  + getSession() │ ← Read-only
-└─────────────────┘
-        │
-        │ emits
-        ▼
-   SessionChanged event
-```
-
-**When**: Business logic and state belong together
-
-**Example**: UserService owns sessions, auth logic, validation
-
-### Pattern 2: Repository Owns Persistence
-
-```
-┌──────────────┐
-│ UserService  │ ← Business logic
-└──────┬───────┘
-       │ commands
-       ▼
-┌──────────────┐
-│ UserRepo     │ ← Owner of persistent state
-│ - db         │
-│ + save()     │
-│ + load()     │
-└──────────────┘
-```
-
-**When**: Separating business logic from persistence
-
-**Example**: Repository owns DB state, Service owns runtime state
-
-### Pattern 3: Aggregate Root Owns Cluster
-
-```
-┌─────────────────────────┐
-│  Order (aggregate root) │ ← Owner of entire cluster
-│  - id                   │
-│  - items: OrderItem[]   │ ← Owned children
-│  - total               │
-│  + addItem()           │ ← Mutations through root
-│  + removeItem()        │
-└─────────────────────────┘
-```
-
-**When**: Related state must change atomically
-
-**Example**: Order owns items, ensures consistency (total matches items)
-
-### Pattern 4: Component Owns Local UI State
-
-```
-┌──────────────────┐
-│ SearchBox        │ ← Owner of draft input
-│ - draftQuery     │ ← Local state
-│ + onChange()     │
-│ + onSubmit()     │ ─┐
-└──────────────────┘  │
-                      │ sends
-                      ▼
-              ┌──────────────┐
-              │ SearchService│ ← Owner of search results
-              └──────────────┘
-```
-
-**When**: Temporary UI state vs authoritative application state
-
-**Example**: Component owns draft, Service owns committed results
-
-## State Flow Patterns
-
-### Read Flow
-
-```
-Caller → Owner.query() → Read-only view
-```
-
-**Rules**:
-- Owner provides read-only access (getter, query method, immutable projection)
-- Caller never mutates returned data
-- Owner decides what to expose
-
-### Write Flow
-
-```
-Caller → Owner.command() → Validation → State mutation → Event emission
-```
-
-**Rules**:
-- Caller sends command/request to owner
-- Owner validates and decides whether to accept
-- Owner mutates its own state
-- Owner notifies interested parties via events
-
-### Derived State
-
-```
-Primary Owner → Event → Derived Owner → Projection
-```
-
-**Rules**:
-- Primary owner is source of truth
-- Derived state rebuilds from events/queries
-- If derived state is lost, it can be reconstructed
-
-## Anti-Patterns to Avoid
-
-### ✗ Split Ownership
-
-```typescript
-// BAD: Both modules mutate the same state
-class SessionManager {
-  sessions = new Map()
-  login(user) { this.sessions.set(user.id, session) }
-}
-
-class AuthService {
-  constructor(private sessionMgr: SessionManager) {}
-  refresh(userId) {
-    // Direct mutation of SessionManager's state!
-    this.sessionMgr.sessions.get(userId).token = newToken
-  }
-}
-```
-
-**Problem**: Two owners, unclear authority, race conditions
-
-**Fix**: SessionManager owns sessions exclusively
-
-```typescript
-// GOOD: SessionManager is single owner
-class SessionManager {
-  private sessions = new Map()  // Private!
-  login(user) { this.sessions.set(user.id, session) }
-  refresh(userId, token) { 
-    const session = this.sessions.get(userId)
-    session.token = token  // Owner mutates
-  }
-}
-
-class AuthService {
-  constructor(private sessionMgr: SessionManager) {}
-  refresh(userId) {
-    const newToken = await this.generateToken()
-    this.sessionMgr.refresh(userId, newToken)  // Command to owner
-  }
-}
-```
-
-### ✗ Shared Mutable State
-
-```typescript
-// BAD: Both modules share and mutate the same object
-const sharedCache = { users: new Map() }
-
-class UserLoader {
-  load(id) {
-    const user = await db.load(id)
-    sharedCache.users.set(id, user)  // Direct mutation
-  }
-}
-
-class UserValidator {
-  validate(id) {
-    const user = sharedCache.users.get(id)
-    user.validated = true  // Direct mutation
-  }
-}
-```
-
-**Problem**: Coordination through shared memory, unclear ownership
-
-**Fix**: One owner, others go through owner
-
-```typescript
-// GOOD: UserCache is the owner
-class UserCache {
-  private users = new Map()
-  
-  set(id, user) { this.users.set(id, user) }
-  get(id) { return this.users.get(id) }
-  markValidated(id) {
-    const user = this.users.get(id)
-    if (user) user.validated = true
-  }
-}
-
-class UserLoader {
-  constructor(private cache: UserCache) {}
-  async load(id) {
-    const user = await db.load(id)
-    this.cache.set(id, user)  // Through owner
-  }
-}
-
-class UserValidator {
-  constructor(private cache: UserCache) {}
-  validate(id) {
-    this.cache.markValidated(id)  // Through owner
-  }
-}
-```
-
-### ✗ Pass-Through Ownership
-
-```typescript
-// BAD: Coordinator doesn't own state, just forwards
-class SessionCoordinator {
-  constructor(private store: SessionStore) {}
-  
-  login(user) {
-    return this.store.save(session)  // Just forwarding
-  }
-  
-  logout(userId) {
-    return this.store.delete(userId)  // Just forwarding
-  }
-}
-```
-
-**Problem**: Extra layer without value
-
-**Fix**: Either add value or remove the layer
-
-```typescript
-// GOOD: Owner adds validation and business logic
-class SessionManager {
-  constructor(private store: SessionStore) {}
-  
-  login(user) {
-    if (!this.validateUser(user)) throw new Error('Invalid')
-    const session = this.createSession(user)  // Business logic
-    return this.store.save(session)
-  }
-}
-
-// OR: Remove the layer entirely, use store directly
-```
-
-## Documenting Ownership
-
-In your design doc, use this table:
-
-| State / Data | Owner | Mutability | Justification |
-|--------------|-------|------------|---------------|
-| User sessions | SessionManager | Mutable | Needs mutation for login/logout/refresh |
-| Auth tokens | TokenGenerator | Immutable | Generated once, never modified |
-| User profile cache | UserCache | Mutable | Updated from DB and validation |
-
-And this diagram:
-
-```
-┌──────────────┐
-│ SessionMgr   │ ← Owner
-│ - sessions   │ ← Owned state
-└──────┬───────┘
-       │
-   Commands only
-       │
-┌──────▼───────┐
-│ AuthService  │ ← Caller, not owner
-└──────────────┘
-```
-
-## Checklist
-
-Before finalizing design:
-
-- [ ] Every piece of mutable state has exactly one owner
-- [ ] Owner is named explicitly in design doc
-- [ ] Write operations go through owner only
-- [ ] Read operations use owner's interface (no direct access)
-- [ ] No two modules coordinate writes to shared state
-- [ ] Derived state is clearly marked as "rebuilt from X"
-- [ ] State boundaries match consistency boundaries
-
-## When to Split Ownership
-
-Sometimes you need multiple owners - but for **different** state:
-
-```
-┌──────────────┐
-│ SessionMgr   │ ← Owns runtime sessions
-└──────────────┘
-
-┌──────────────┐
-│ SessionDB    │ ← Owns persisted sessions
-└──────────────┘
-```
-
-This is fine because:
-- Different state: runtime vs persistent
-- Clear boundary: SessionMgr saves to SessionDB
-- No coordination: SessionDB is source of truth after restart
-
-This is different from split ownership of the **same** state.
+Add persistence, effects, or projections where required. Label their ordering relative to acceptance and completion. Walk a failure at each consequential boundary and confirm that the same rules still hold.

@@ -1,228 +1,64 @@
-# Design Doc Template
+# Design Document Template
 
-Use this template for `docs/design/NN-[slug].md`. Replace all placeholders. Keep it concise and cite real code.
+Use the structure below, adapting it to the change. Replace the prompts with concrete content. Combine short sections and omit inapplicable subsections. Preserve the behavior mapping, structural decisions, contracts, walkthrough, and readiness judgment in an appropriate form.
 
----
+# [Change name]
 
-# [Feature/Change Name]
+**Status:** Ready for implementation | Provisional
+**Inputs:** Links to established requirements/solution, or specific conversation decisions.
 
-**Status**: Draft | Under Review | Approved | Implemented  
-**Author**: [Name]  
-**Date**: [YYYY-MM-DD]  
-**Related**: [Links to specs, issues, or related designs]
+## Design summary
 
-## Decision
+Describe the selected structure and the main reason for it in a short paragraph. State the scope and relevant constraints. Reference existing code for current facts. Mark proposed code locations explicitly.
 
-**What**: [1-2 sentences: what structure are we building?]
+## Behavior to code
 
-**Why**: [2-3 sentences: why this structure over alternatives?]
+| Established behavior | Entry / caller | Responsible module and location | Contract / data | Outcome |
+|---|---|---|---|---|
+| A behavior from the inputs | Existing or proposed | Path and responsibility | Defined below or linked | Observable result |
 
-**Key insight**: [1 sentence: the core principle driving this design]
+Group behaviors that share a path; preserve meaningful differences. Do not add product behavior to fill the table.
 
-## Context
+## Structure and data
 
-**Current system**: [2-4 sentences describing relevant existing code, or "New implementation" for greenfield]
+Draw the relevant modules and label the arrows as imports, calls, or events. Identify which parts are reused, changed, or new. Explain responsibilities and dependency rules that the drawing cannot show.
 
-**Problem**: [What necessitates this design? What breaks without clear structure?]
+Define the key types, identities, relationships, and legal states. Reference existing types where sufficient. Include only fields that affect the design.
 
-**Constraints**: [Technical, timeline, compatibility, or team constraints that shape the design]
+For stateful designs:
 
-## Caller Usage
+| State / fact | Authority accepting changes | Persistence / derived views | Access and lifecycle |
+|---|---|---|---|
+| Named state | Module and operation | Relationship to authority | Read/write and creation/cleanup rules |
 
-Show how this looks from 2-3 real call sites where code will use this.
+## Contracts
 
-```typescript
-// Example from auth/login.ts:42
-const result = await userService.authenticate(credentials)
-if (result.success) {
-  session.establish(result.token)
-}
-```
+For each important interface, show its signature or message shape and explain:
 
-**Caller perspective**: [What does the interface feel like to use? What does it hide?]
+- Who calls it and under what conditions.
+- What the inputs and outputs mean.
+- What success guarantees and which effects have completed.
+- What can fail and what state remains after failure.
+- Applicable concurrency, ordering, duplicate, stale-result, and retry rules.
 
-## State Ownership
+Include a concise caller sketch if it clarifies use. Label sketches as proposed; cite an existing caller only when it actually exists.
 
-| State / Data | Owner | Mutability | Justification |
-|--------------|-------|------------|---------------|
-| [e.g., user session] | [SessionManager] | [Mutable/Immutable] | [Why this owner? Why mutable?] |
-| [e.g., auth token] | [SessionManager] | [Immutable] | [Single source of truth] |
+## Execution walkthrough
 
-**Ownership rules**:
-- [State X] owned exclusively by [Module Y]
-- Other modules read through [interface/event]
-- No shared mutable state between [A] and [B]
+Trace a representative behavior through the named modules and operations. Add failure or competing-action paths where they affect the structure. Use a sequence or state diagram when order matters. Every step must agree with the contracts and ownership above.
 
-## Data Flow
+| Invariant or established constraint | Enforcement point | Observable check for later implementation |
+|---|---|---|
+| What must remain true | Module / operation / mechanism | Scenario and expected result |
 
-```
-Input → Validation → Owner → State Transition → Output/Event
-  ↓         ↓           ↓            ↓              ↓
-[entry]  [guard]   [service]    [mutation]     [contract]
-```
+## Consequential decisions
 
-**Detailed path**:
-1. **Input**: [Where data enters, what format]
-2. **Validation**: [What checks, where they happen]
-3. **Owner admission**: [Who accepts, what protocol]
-4. **State transition**: [How state changes, where persisted]
-5. **Output/Event**: [What's returned, who's notified]
+For each real tradeoff, explain the choice, its reason grounded in current constraints, and the viable alternative rejected. Omit alternatives when there was no consequential choice. Avoid repeating the summary or describing speculative extension points.
 
-**Persistence**: [What persists, where, who reads it]
+Record compatibility behavior that must survive the change. A detailed rollout plan belongs to implementation planning.
 
-## Module Map
+## Readiness
 
-```
-┌─────────────────────────────────────┐
-│  Public Interface (contract.ts)     │
-│  - authenticate(creds)              │
-│  - getSession()                     │
-└──────────────┬──────────────────────┘
-               │
-       ┌───────▼────────┐
-       │  UserService   │  ← State Owner
-       │  - sessions    │
-       │  - validate()  │
-       └───────┬────────┘
-               │
-    ┌──────────┴──────────┐
-    ▼                     ▼
-┌────────┐          ┌──────────┐
-│ AuthDB │          │ TokenGen │
-└────────┘          └──────────┘
-```
+State whether the completion review passed. List unresolved decisions with their consequences and missing information. Separate architecture blockers from private implementation choices that can safely remain open.
 
-**Module responsibilities**:
-- **[Module A]**: [What it does, what state it owns]
-- **[Module B]**: [What it does, what it depends on]
-
-## Key Contracts
-
-### Public Interface
-
-```typescript
-interface UserService {
-  // Primary operations
-  authenticate(creds: Credentials): Promise<AuthResult>
-  getSession(userId: UserId): Session | null
-  
-  // Events emitted
-  on(event: 'session-established', handler: (session: Session) => void)
-}
-```
-
-### Internal Contracts
-
-```typescript
-// If there are important internal boundaries
-interface SessionStore {
-  save(session: Session): Promise<void>
-  load(userId: UserId): Promise<Session | null>
-}
-```
-
-**Contract principles**:
-- [Why these signatures?]
-- [What complexity does the interface hide?]
-- [What flexibility does it preserve?]
-
-## Design Decisions
-
-### Decision 1: [Topic, e.g., "Single SessionManager vs per-request sessions"]
-
-**Choice**: [What we chose]
-
-**Reasoning**: [Why this choice]
-
-**Tradeoff**: [What we gain vs what we give up]
-
-**Alternatives considered**: [What we rejected and why]
-
-### Decision 2: [Next decision]
-
-[Same structure...]
-
-## Why This Structure
-
-**From design exploration**:
-- **Design A constraint**: [minimize interface] → [Key insight from Design A]
-- **Design B constraint**: [optimize for main caller] → [Key insight from Design B]
-- **Synthesis**: [What we took from each, why this combination works]
-
-**What we rejected**:
-- [Pattern/approach we explicitly decided against and why]
-
-**Base for extension**:
-- [How this can extend without breaking]
-- [What future needs this accommodates]
-
-## Invariants
-
-Things that must remain true:
-
-1. [e.g., "Only SessionManager mutates session state"]
-2. [e.g., "Auth tokens are immutable once issued"]
-3. [e.g., "Session lookup is O(1)"]
-
-**How enforced**: [Type system, runtime checks, tests, review]
-
-## Preserved Contracts
-
-**For compatibility**:
-- `auth/legacy.ts:getUserById` - kept for backward compatibility (→ `auth/contract.ts:42`)
-- [Other preserved interfaces]
-
-**Or**: None - this is new implementation
-
-## Tradeoffs
-
-| Accept | For | Impact |
-|--------|-----|--------|
-| [e.g., Memory overhead] | [e.g., O(1) lookup] | [e.g., ~10KB per active session] |
-| [Another tradeoff] | [What we gain] | [How significant] |
-
-**Or**: None identified
-
-## Risks and Mitigations
-
-| Risk | Likelihood | Impact | Mitigation |
-|------|------------|--------|------------|
-| [e.g., Token leak] | [Low/Med/High] | [Critical] | [Store in httpOnly cookie, short TTL] |
-
-## Blockers
-
-**Unknowns that remain**:
-- [Question or uncertainty that needs resolution]
-- [Another blocker]
-
-**Or**: None
-
-## Testing Strategy
-
-**How to verify**:
-- [Unit tests for state ownership]
-- [Integration tests for data flow]
-- [What edge cases to cover]
-
-## Implementation Notes
-
-**Order of implementation**:
-1. [What to build first]
-2. [What depends on it]
-3. [What comes last]
-
-**Migration path** (if applicable):
-- [How to transition from old to new]
-
----
-
-## Metadata
-
-**References**:
-- Spec: [link]
-- Issue: [link]
-- Related designs: [link]
-
-**Reviewers**: [Names]
-
-**Approval**: [Date approved, by whom]
+Do not include implementation order, tickets, function bodies, approval metadata that has not been supplied, or unrun test results.

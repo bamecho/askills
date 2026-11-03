@@ -1,70 +1,38 @@
-# Design Decisions Checklist
+# Design Completion Review
 
-Use this checklist before writing the design doc. Answer every question that applies to your change. Skip questions that are not relevant (mark as "N/A" with reason).
+Use this review after walking the scenarios. Check the applicable concerns; omit irrelevant topics from the document rather than copying this whole checklist into it.
 
-## Core Decisions
+## Coverage and grounding
 
-| Decision | Question | Answer Required |
-|----------|----------|-----------------|
-| **Behavior** | What behavior does this implement? Which spec, requirement, or user story describes it? | Cite spec/requirement or write 2-3 line description |
-| **Owner** | Which single module/component owns the mutable state? Who accepts writes? | Name the owner. Only one owner per state. |
-| **Contract** | What is the smallest public interface? What types, methods, or events are exposed? | List key function signatures or event types |
-| **Reuse** | Which existing code already does part of this? Why create a new path vs reusing existing? | Cite existing code or explain why new |
-| **Layer** | Which layer/module owns new code? What can it depend on? | Name layer and allowed dependencies |
+- Every established behavior in scope maps to a responsible module, contract or operation, and outcome. Preserved behavior has a named compatibility constraint where relevant.
+- Existing facts have code or document evidence. Proposed paths and examples are clearly marked. A new project does not require fictional existing callers.
+- Each module has a responsibility and code location. Dependencies respect the repository's rules. Existing capabilities are reused or there is a concrete reason to replace them.
 
-## State and Data Flow
+## Data and contracts
 
-| Decision | Question | Answer Required |
-|----------|----------|-----------------|
-| **Data structures** | What are the key data structures? Who owns them? | Describe main types and ownership |
-| **Data flow** | How does data enter, transform, and leave? What is the complete path? | Input → Processing → Output path |
-| **State mutation** | Where is state mutated? Is it justified? Could it be stateless? | Identify mutation points and justify |
-| **Persistence** | What persists? Where? Who reads it? | Storage mechanism and read paths |
+- The important data shapes, identities, relationships, and legal states are defined. Signature types are explained or linked to existing definitions.
+- Each boundary describes inputs, results, applicable preconditions, effects, and failures. Callers can tell what a successful return guarantees.
+- Each mutable fact has a named authority for accepting changes. Storage and derived views have explicit relationships to that authority.
 
-## Time and Events
+## Execution and correctness
 
-| Decision | Question | Answer Required |
-|----------|----------|-----------------|
-| **Async behavior** | Is this synchronous or asynchronous? Why? | Sync/async and reason |
-| **Event ordering** | What is the event sequence? Can events arrive out of order? | Describe ordering constraints |
-| **Idempotency** | Can operations be retried safely? What makes requests unique? | Yes/No and deduplication key if needed |
-| **Error handling** | What can fail? How are errors propagated? Can operations be rolled back? | List failure modes and recovery |
+- Representative normal and exceptional scenarios can be walked through the same modules and contracts without inventing another component or architectural decision.
+- Relevant time rules are resolved: event order, concurrent updates, duplicate requests, stale results, cancellation, retry boundaries, and recovery. State which operation enforces each applicable rule.
+- Relevant external constraints such as authorization, latency, capacity, and resource lifecycle have a structural response. Use agreed constraints; do not invent targets or add infrastructure without evidence.
+- Invariants have an enforcement point and an observable check. State what a later test would observe; designing checks does not require writing or running tests here.
+- Names, ownership, dependency arrows, signatures, and flows agree. Distinguish current and proposed structure throughout.
 
-## Boundaries and Integration
+## Adequacy and scope
 
-| Decision | Question | Answer Required |
-|----------|----------|-----------------|
-| **Module boundaries** | Where are boundaries placed? Why there vs elsewhere? | Name boundaries and reasoning |
-| **Interface depth** | Does the interface hide complexity? Is it too thin or too thick? | Assess interface quality |
-| **Adapters** | Are adapters needed at boundaries? Where? | Placement and purpose |
-| **Dependencies** | What does this depend on? Are dependencies justified? | List dependencies and reasons |
-| **Callers** | Who will call this? Cite 2-3 real call sites. | Cite actual usage sites |
+- Each new boundary or abstraction solves a current responsibility, representation, policy, or integration problem. Small changes do not acquire unnecessary layers.
+- A reader can follow an established behavior through the code design and understand the consequential choices in plain language.
+- Product choices are treated as inputs. Open product questions are visible rather than silently answered by the architecture.
+- No unresolved question could change ownership, public behavior, data integrity, a boundary, or compatibility while the document claims to be ready.
 
-## Quality Checks
+## Completion decision
 
-| Check | Question | Status |
-|-------|----------|--------|
-| **Single responsibility** | Does each module do one thing? | ✓ / ✗ / needs review |
-| **Minimal interface** | Is the public surface as small as possible? | ✓ / ✗ / needs review |
-| **No shared coordination** | Does ownership avoid split brains and coordination protocols? | ✓ / ✗ / needs review |
-| **Design data first** | Are data structures designed before operations? | ✓ / ✗ / needs review |
-| **Simplest that works** | Is complexity justified by proven need? | ✓ / ✗ / needs review |
+**Ready for implementation:** All applicable checks pass. Remaining choices concern private implementation, such as helper extraction or a local algorithm that preserves the stated constraints.
 
-## Patterns to Reject
+**Provisional:** A consequential decision remains unresolved. Name the decision, the affected design parts, and the information needed to resolve it. Independent portions may be complete, but do not present the whole design as ready.
 
-Reject these anti-patterns during design:
-
-- **Split ownership**: Two modules both claiming to own the same state
-- **Pass-through layers**: Forwarding without adding value or policy
-- **Premature abstraction**: Adapter for one implementation "in case we need more"
-- **Shared mutable state**: Multiple writers coordinating through shared memory
-- **Deep imports**: Reaching into internal implementation instead of using contract
-- **God module**: One module doing unrelated responsibilities
-- **Data structure mismatch**: Different representations crossing boundary without translation
-
-## Notes
-
-- Answer "N/A" with reason for irrelevant questions
-- Cite real code paths with `path:line` format
-- Update answers if design changes during synthesis
-- Keep this checklist with the design doc for traceability
+Readiness is a judgment about the design, not evidence that the future implementation works.
