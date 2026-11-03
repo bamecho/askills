@@ -248,4 +248,6 @@ To generate an interactive HTML page:
 node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" render worked-example.md
 ```
 
+In Claude Code, `${CLAUDE_SKILL_DIR}` is replaced automatically. In other tools, replace it with the absolute path where the shape skill is installed.
+
 The rendered page will include interactive diagrams, collapsible sections, and cross-references.

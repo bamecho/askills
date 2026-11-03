@@ -2,7 +2,7 @@
 
 Use the structure below, adapting it to the change. Replace the prompts with concrete content. Combine short sections and omit inapplicable subsections. Preserve the behavior mapping, structural decisions, contracts, walkthrough, and readiness judgment in an appropriate form.
 
-**This document can be rendered as an interactive HTML page using `node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" render <file>`**
+**This document can be rendered as an interactive HTML page. See rendering instructions at the end.**
 
 ---
 template: doc
@@ -235,6 +235,8 @@ To generate an interactive HTML page from this design doc:
 ```bash
 node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" render <this-file>.md
 ```
+
+In Claude Code, `${CLAUDE_SKILL_DIR}` is replaced automatically with the skill's installation directory. In other AI tools (Cursor, Windsurf, Aider), replace it with the absolute path where the shape skill is installed.
 
 The page will include:
 - Collapsible panels for each section

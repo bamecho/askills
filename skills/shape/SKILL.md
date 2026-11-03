@@ -76,7 +76,7 @@ Use one consistent set of names across mappings, diagrams, types, and flows. Exp
 node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" render <design-doc>.md
 ```
 
-This generates an interactive page with collapsible sections, zoomable diagrams, syntax highlighting, and dark/light mode. See the template and [worked-example.md](references/worked-example.md) for component usage.
+In Claude Code, `${CLAUDE_SKILL_DIR}` is replaced automatically with this skill's directory. In other tools, replace it with the absolute path where this skill is installed. This generates an interactive page with collapsible sections, zoomable diagrams, syntax highlighting, and dark/light mode. See the template and [worked-example.md](references/worked-example.md) for component usage.
 
 Write to `docs/design/NN-[slug].md`, using the next unused number, or update the current design document when revising the same change. Label it **Ready for implementation** only when the checklist passes. Otherwise label it **Provisional** and identify the exact unresolved decision and what it affects.
 
