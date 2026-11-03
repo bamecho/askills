@@ -1,8 +1,15 @@
-# Worked Example: Shared Choices, Separate Writes
+---
+template: doc
+theme: blueprint
+title: "Worked Example: Shared Choices, Separate Writes"
+subtitle: Illustrative design for changes to existing shared code
+status: Ready for implementation
+scope: Existing application with multiple callers
+---
 
-This is an illustrative change to an imagined existing application, not a description of the current repository. Paths and existing contracts below are fixture assumptions; the proposed helper and call sketches are marked. A real design would verify the corresponding code and cite its symbols.
+**Note**: This is an illustrative change to an imagined existing application, not a description of the current repository. Paths and existing contracts below are fixture assumptions; the proposed helper and call sketches are marked. A real design would verify the corresponding code and cite its symbols.
 
-## Established inputs and existing paths
+## A Established inputs and existing paths
 
 The application has a settings screen for a default model and task controls for a running task's model. Both use `ModelSelect`. A catalog supplies unique model IDs, labels, and whether each model is selectable.
 
@@ -15,85 +22,235 @@ The requested behavior is already decided:
 
 Assumed existing paths:
 
-| Entry | Selected value | Existing write path | Must not change |
-|---|---|---|---|
-| `src/settings/model-field.ts` | Settings snapshot's `defaultModelId` | `Settings.setDefaultModel(id)` | Running tasks |
-| `src/tasks/model-field.ts` | Task snapshot's `modelId` | `Tasks.changeModel(taskId, id)` | Settings and other tasks |
+```kv cols=1
+src/settings/model-field.ts: Settings snapshot's defaultModelId | Writes via Settings.setDefaultModel(id) | Must not change running tasks
+src/tasks/model-field.ts: Task snapshot's modelId | Writes via Tasks.changeModel(taskId, id) | Must not change settings or other tasks
+* Contract preservation: Both setters reject unavailable IDs, return accepted snapshot on success, leave prior state unchanged on failure
+* Error handling: Screens retain existing error presentation
+* Catalog: Refresh already available to both callers
+```
 
-Both setters already reject unavailable IDs at command acceptance, return the accepted snapshot on success, and leave prior state unchanged on failure. Screens retain their existing error presentation. Catalog refresh is already available to both callers. These are inputs to this example, not new guarantees inferred from UI filtering.
+These are inputs to this example, not new guarantees inferred from UI filtering.
 
-## Derive the change boundary
+## B Derive the change boundary
 
 The new shared work is deriving visible choices from the catalog and each caller's selection. Its result depends only on those inputs, so it needs no new store or synchronization path.
 
-The two selected values share an ID type but have different meaning and lifetimes. Moving writes into `ModelSelect` would make a shared display component choose between two authorities. Keep commands with their current callers and share only the choice transformation.
+```callout info "Decision: Pure transformation vs shared state"
+**Constraint**: Two selected values share an ID type but have different meaning and lifetimes (settings default vs task-specific).
 
-Propose `src/ui/model-choices.ts` beside the existing shared select component. It can import the existing catalog contract, but not settings or task implementations. This is one pure function, not a new service or managed state owner.
+**Choice**: Share only the choice transformation. Keep commands with their current callers.
 
-Runtime data and calls:
+**Consequence**: No new service or managed state owner. One pure function in `src/ui/model-choices.ts`.
 
-```text
-catalog + settings snapshot → buildModelChoices → ModelSelect in settings
-  explicit selection → existing settings callback → Settings.setDefaultModel
-
-catalog + task snapshot → buildModelChoices → ModelSelect in task controls
-  explicit selection → existing task callback → Tasks.changeModel
+**Alternative rejected**: Moving writes into `ModelSelect` would make a shared display component choose between two authorities.
 ```
 
-Changes belong to the helper and its two caller integrations. `ModelSelect` already accepts choices with disabled entries and does not fire selection callbacks during prop updates. Its contract and the command implementations are preserved. Other catalog consumers are not affected by this local derivation change.
+Propose `src/ui/model-choices.ts` beside the existing shared select component. It can import the existing catalog contract, but not settings or task implementations.
 
-## Data and contract
+## C Structure and data flow
 
-Existing catalog entries distinguish identity (`id`) from presentation (`label`) and selection eligibility (`selectable`). The output is a derived view, never a persisted fact. `selectedId` is optional because a caller may have no selection.
+```flow LR
+group Settings path
+  [Catalog] -> [buildModelChoices]: catalog entries
+  [Settings snapshot] -> [buildModelChoices]: defaultModelId
+  [buildModelChoices] -> [ModelSelect]: choices
+  {User selects} -> [Settings callback]: id
+  [Settings callback] -> [Settings.setDefaultModel]: command
+
+group Task path
+  [Catalog] -> [buildModelChoices]: catalog entries
+  [Task snapshot] -> [buildModelChoices]: modelId
+  [buildModelChoices] -> [ModelSelect]: choices
+  {User selects} -> [Task callback]: id
+  [Task callback] -> [Tasks.changeModel]: command
+```
+
+Changes belong to:
+- `+ src/ui/model-choices.ts` (new pure function)
+- `~ src/settings/model-field.ts` (integrate helper)
+- `~ src/tasks/model-field.ts` (integrate helper)
+
+**Preserved contracts**:
+- `ModelSelect` already accepts choices with disabled entries, does not fire callbacks during prop updates
+- `Settings.setDefaultModel` and `Tasks.changeModel` validation and isolation
+- Other catalog consumers unaffected
+
+## D Key data and types
+
+```kv cols=1
+Model: {id: string, label: string, selectable: boolean} | Existing catalog entry type
+ModelChoice: {id: string, label: string, disabled: boolean} | Derived view for UI
+buildModelChoices: (catalog, selectedId?) => ModelChoice[] | Pure transformation function
+* Authority: Catalog owns model definitions, Settings/Tasks own selections
+* Lifecycle: Choices derived on each render, never persisted
+* Transformation: Synchronous, no IO, creates new output records
+```
+
+Type definitions:
 
 ```typescript
-// Illustrative existing contract.
+// Illustrative existing contract
 type Model = Readonly<{ id: string; label: string; selectable: boolean }>;
-// Proposed view and function contract.
+
+// Proposed view and function contract
 type ModelChoice = Readonly<{ id: string; label: string; disabled: boolean }>;
+
 declare function buildModelChoices(
   catalog: readonly Model[],
   selectedId: string | undefined,
 ): readonly ModelChoice[];
 ```
 
-Precondition: callers supply a valid catalog snapshot with unique IDs. Catalog loading and validation remain with the existing provider; a loading failure is not passed as a successful empty catalog.
+**Contract semantics**:
 
-The synchronous helper returns every selectable entry, plus the selected entry if unavailable. Entries present in the catalog retain their relative catalog order. A missing selected ID produces one disabled entry appended at the end. With no selection, only selectable entries appear. Labels are copied as given. The helper creates new output records, leaves its inputs unchanged, performs no IO, and invokes no selection callback. There is no expected failure for valid inputs.
-
-Proposed caller sketch:
-
-```text
-settings render:
-  choices = buildModelChoices(catalogSnapshot, settingsSnapshot.defaultModelId)
-  pass choices, selected ID, and existing settings callback to ModelSelect
-
-user selects an enabled ID:
-  existing callback invokes Settings.setDefaultModel(id)
-  success → display returned settings snapshot
-  failure → keep prior selection and show existing error
+```kv cols=1
+Precondition: Valid catalog snapshot with unique IDs
+Input handling: Catalog loading/validation remains with existing provider
+Output: Every selectable entry + selected entry if unavailable
+Ordering: Catalog order preserved, missing selected ID appended at end
+No selection: Only selectable entries appear
+Side effects: None (no IO, no callbacks, inputs unchanged)
+Failure modes: None for valid inputs
+* Validation: Command-level, not helper-level
+* Disabled choices: Cannot trigger selection from component
 ```
 
-Task controls use the same helper with their task snapshot and preserve the callback that supplies `taskId`. Disabled choices cannot trigger a selection from the component; command validation still handles changes in availability between rendering and submission.
+## E Caller integration
 
-## Walkthrough and preservation checks
+**Settings path** (proposed):
 
-Suppose the catalog changes model A from selectable to unavailable. Settings currently select A, while a task selects selectable model B. Both callers recompute their views: settings show A disabled, task controls omit A, and neither sends a command. This difference is expected because the inputs represent different selections.
+```callout info "Settings render flow"
+\```typescript
+// On render
+const choices = buildModelChoices(
+  catalogSnapshot,
+  settingsSnapshot.defaultModelId
+);
+// Pass to ModelSelect with existing callback
 
-If a model becomes unavailable after rendering but before submission, the existing setter rejects it. The prior selection remains. Adding eligibility checks to the helper does not replace command validation or require a new command protocol.
+// User selects an enabled ID
+const result = await Settings.setDefaultModel(id);
+if (result.ok) {
+  displaySnapshot(result.value);
+} else {
+  showError(result.error); // Existing error handling
+}
+\```
+```
 
-| Rule | Enforcement point | Observable check for later implementation |
-|---|---|---|
-| Current unavailable selection remains visible | Pure helper's selected-ID rule | A appears disabled only for the caller selecting A |
-| Unknown selected ID is retained | Helper's missing-ID branch | One disabled entry with the ID label is appended |
-| Refresh does not save or choose a fallback | Helper has no effects; component retains prop-update semantics | Refresh catalog and observe zero setter calls |
-| Settings and task edits remain isolated | Existing callbacks and command owners | Settings selection invokes only its setter; task selection includes its task ID |
-| Stale UI eligibility cannot authorize a write | Existing command validation | Submission after retirement fails and retains prior state |
+**Task controls path** (proposed):
 
-These are proposed checks, not executed tests. Loading, rendering unrelated consumers, and stored schema remain under existing contracts.
+```callout info "Task controls render flow"
+\```typescript
+// On render
+const choices = buildModelChoices(
+  catalogSnapshot,
+  taskSnapshot.modelId
+);
+// Pass to ModelSelect with task-specific callback
 
-## Choice and readiness
+// User selects an enabled ID
+const result = await Tasks.changeModel(taskId, id);
+if (result.ok) {
+  displaySnapshot(result.value);
+} else {
+  showError(result.error); // Existing error handling
+}
+\```
+```
 
-One shared function keeps choice rules consistent at the cost of a shared UI dependency. Duplicating the transformation would preserve local code but allow these rules to diverge. A new global selection store would incorrectly combine distinct facts and add synchronization work. Keep the shared function and the existing write boundaries.
+Same helper, different snapshots and callbacks. Task callback supplies `taskId`.
 
-The design is ready under the stated fixture contracts. In a real repository, if refresh currently triggers a callback or a setter does not enforce availability, that discrepancy must be resolved in the design before making the same readiness claim. Local iteration strategy remains an implementation choice.
+## F Execution walkthrough
+
+**Scenario 1**: Catalog changes model A from selectable to unavailable
+
+```sequence
+Catalog -> Settings: refresh (A now unavailable)
+Settings -> buildModelChoices: catalog + selectedId=A
+buildModelChoices --> Settings: [A disabled, others...]
+Settings -> ModelSelect: render choices
+note Settings: A shown disabled, no command sent
+
+Catalog -> TaskControls: refresh (A now unavailable)
+TaskControls -> buildModelChoices: catalog + selectedId=B
+buildModelChoices --> TaskControls: [B enabled, others...] (A omitted)
+TaskControls -> ModelSelect: render choices
+note TaskControls: A not shown (not selected), no command sent
+```
+
+**Scenario 2**: Selected model missing from catalog
+
+```sequence
+User -> Settings: render
+Settings -> buildModelChoices: catalog + selectedId=MISSING
+buildModelChoices -> buildModelChoices: not in catalog
+buildModelChoices --> Settings: [...catalog choices, {id: MISSING, label: MISSING, disabled: true}]
+Settings -> ModelSelect: render with MISSING appended
+note Settings: Missing ID shown disabled at end
+```
+
+**Scenario 3**: Model becomes unavailable between render and submit
+
+```sequence
+User -> ModelSelect: select model X (was enabled)
+ModelSelect -> Settings: callback(X)
+Settings -> Settings.setDefaultModel: X
+note Settings.setDefaultModel: Catalog now shows X unavailable
+Settings.setDefaultModel --> Settings: {ok: false, error: "Model unavailable"}
+Settings -> UI: show error, retain prior selection
+note Settings: UI eligibility check didn't prevent this
+```
+
+## G Invariants and enforcement
+
+```kv cols=1
+Current unavailable selection remains visible: Helper includes selectedId even when not selectable | Check: Model A disabled only for caller selecting A
+Unknown selected ID retained: Helper's missing-ID branch appends one disabled entry | Check: Missing ID appears with ID as label
+Refresh does not save or choose fallback: Helper has no effects, component retains prop semantics | Check: Catalog refresh produces zero setter calls
+Settings and task edits remain isolated: Existing callbacks and command owners | Check: Settings selection invokes only Settings.setDefaultModel with no taskId
+Stale UI eligibility cannot authorize write: Existing command validation | Check: Submission after model retirement fails, retains prior state
+* Observable checks: Proposed for implementation, not executed tests
+* Out of scope: Loading failures, unrelated consumers, stored schema (existing contracts)
+```
+
+## H Consequential decision
+
+```callout warn "Decision: Share transformation vs duplicate logic"
+**Constraint**: Two callers need identical choice rules but write to different authorities.
+
+**Choice**: One shared pure function `buildModelChoices` in `src/ui/model-choices.ts`.
+
+**Consequence**: Choice rules stay consistent. Adds one shared UI dependency.
+
+**Cost**: Both callers depend on `model-choices.ts` module.
+
+**Alternative rejected**: Duplicating transformation would preserve local code but allow rules to diverge. A new global selection store would incorrectly combine distinct facts and add synchronization complexity.
+```
+
+## I Readiness
+
+The design is ready under the stated fixture contracts:
+- Pure transformation with no new state owner
+- Existing command boundaries preserved
+- Catalog and selection authorities unchanged
+- Both callers isolated from each other
+
+**Implementation notes**:
+- Local iteration strategy remains a choice
+- Loading, rendering unrelated consumers, and stored schema remain under existing contracts
+
+**Real repository caveat**: If refresh currently triggers a callback, or a setter does not enforce availability, that discrepancy must be resolved in the design before making the same readiness claim.
+
+---
+
+## Rendering
+
+To generate an interactive HTML page:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" render worked-example-existing.md
+```
+
+In Claude Code, `${CLAUDE_SKILL_DIR}` is replaced automatically. In other tools, replace it with the absolute path where the shape skill is installed.
