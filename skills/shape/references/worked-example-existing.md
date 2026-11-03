@@ -247,10 +247,8 @@ The design is ready under the stated fixture contracts:
 
 ## Rendering
 
-To generate an interactive HTML page:
+Resolve the bundled script as described in [SKILL.md](../SKILL.md#5-write-the-design-document). Replace `/absolute/path/to/shape` in both paths with this skill's actual directory before execution:
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" render worked-example-existing.md
+node "/absolute/path/to/shape/scripts/am.mjs" render "/absolute/path/to/shape/references/worked-example-existing.md" --no-open
 ```
-
-In Claude Code, `${CLAUDE_SKILL_DIR}` is replaced automatically. In other tools, replace it with the absolute path where the shape skill is installed.

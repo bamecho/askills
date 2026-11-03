@@ -70,13 +70,15 @@ Use [design-doc-template.md](references/design-doc-template.md). Keep a small de
 
 Use one consistent set of names across mappings, diagrams, types, and flows. Explain consequential decisions as constraint → choice → consequence, including the cost accepted. Record each explanation once and link to it elsewhere. Preserve reasoning and concrete semantics when shortening prose; remove repeated statements and inapplicable sections.
 
-**Design documents can be rendered as interactive HTML pages**. The template uses structured markdown components (`kv`, `flow`, `sequence`, `tree`, `callout`) that can be rendered with the bundled `am.mjs` script:
+**Design documents can be rendered as interactive HTML pages**. The template uses structured markdown components (`kv`, `flow`, `sequence`, `tree`, `callout`). Use Node.js 20+ to run the bundled `scripts/am.mjs`.
+
+Resolve the script relative to the actual `SKILL.md` loaded for this skill: its containing directory also contains `scripts/am.mjs`. Confirm that file exists. Replace both illustrative absolute paths below with the resolved script path and the design document's actual path before execution; keep each path quoted. This works from any working directory and does not depend on a host-specific environment variable.
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" render <design-doc>.md
+node "/absolute/path/to/shape/scripts/am.mjs" render "/absolute/path/to/project/docs/design/01-task-cancellation.md" --no-open
 ```
 
-In Claude Code, `${CLAUDE_SKILL_DIR}` is replaced automatically with this skill's directory. In other tools, replace it with the absolute path where this skill is installed. This generates an interactive page with collapsible sections, zoomable diagrams, syntax highlighting, and dark/light mode. See the template and [worked-example.md](references/worked-example.md) for component usage.
+The CLI prints the generated HTML path; `--no-open` prevents it from launching a browser. Check the exit status and reported errors before sharing that path. The page supports interactive diagrams, syntax highlighting, and dark/light mode. See the template and [worked-example.md](references/worked-example.md) for component usage.
 
 Write to `docs/design/NN-[slug].md`, using the next unused number, or update the current design document when revising the same change. Label it **Ready for implementation** only when the checklist passes. Otherwise label it **Provisional** and identify the exact unresolved decision and what it affects.
 

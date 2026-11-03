@@ -230,13 +230,11 @@ Or for provisional designs:
 
 ## Rendering this document
 
-To generate an interactive HTML page from this design doc:
+To generate an interactive HTML page, resolve the bundled script as described in [SKILL.md](../SKILL.md#5-write-the-design-document). Replace the illustrative paths below with the actual absolute paths before execution:
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" render <this-file>.md
+node "/absolute/path/to/shape/scripts/am.mjs" render "/absolute/path/to/project/docs/design/01-task-cancellation.md" --no-open
 ```
-
-In Claude Code, `${CLAUDE_SKILL_DIR}` is replaced automatically with the skill's installation directory. In other AI tools (Cursor, Windsurf, Aider), replace it with the absolute path where the shape skill is installed.
 
 The page will include:
 - Collapsible panels for each section
@@ -245,4 +243,4 @@ The page will include:
 - Dark/light mode toggle
 - Clickable cross-references
 
-See `node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" help` for more options.
+For CLI options, run the same resolved script with `--help` instead of `render` and its arguments.

@@ -57,10 +57,8 @@ A `TaskRegistry` owns task state and arbitrates cancellation versus completion. 
 {Worker runner} -> [TaskRegistry]: offerResult()
 {Worker runner} -> (AbortSignal): reads signal
 {UI} -> [TaskRegistry]: snapshot()
-
-group contract: [contract.ts]
-group implementation: [TaskRegistry], [runner.ts]
-group ui: {Cancel button}, {UI}
+[TaskRegistry] -> [runner.ts]: provides AbortSignal
+[contract.ts] -> [TaskRegistry]: implements interface
 ```
 
 **Module responsibilities:**
@@ -242,12 +240,10 @@ The design is ready for the stated slice:
 
 ## Rendering this document
 
-To generate an interactive HTML page:
+Resolve the bundled script as described in [SKILL.md](../SKILL.md#5-write-the-design-document). Replace `/absolute/path/to/shape` in both paths with this skill's actual directory before execution:
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" render worked-example.md
+node "/absolute/path/to/shape/scripts/am.mjs" render "/absolute/path/to/shape/references/worked-example.md" --no-open
 ```
-
-In Claude Code, `${CLAUDE_SKILL_DIR}` is replaced automatically. In other tools, replace it with the absolute path where the shape skill is installed.
 
 The rendered page will include interactive diagrams, collapsible sections, and cross-references.
