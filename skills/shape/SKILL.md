@@ -70,6 +70,14 @@ Use [design-doc-template.md](references/design-doc-template.md). Keep a small de
 
 Use one consistent set of names across mappings, diagrams, types, and flows. Explain consequential decisions as constraint → choice → consequence, including the cost accepted. Record each explanation once and link to it elsewhere. Preserve reasoning and concrete semantics when shortening prose; remove repeated statements and inapplicable sections.
 
+**Design documents can be rendered as interactive HTML pages**. The template uses structured markdown components (`kv`, `flow`, `sequence`, `tree`, `callout`) that can be rendered with the bundled `am.mjs` script:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" render <design-doc>.md
+```
+
+This generates an interactive page with collapsible sections, zoomable diagrams, syntax highlighting, and dark/light mode. See the template and [worked-example.md](references/worked-example.md) for component usage.
+
 Write to `docs/design/NN-[slug].md`, using the next unused number, or update the current design document when revising the same change. Label it **Ready for implementation** only when the checklist passes. Otherwise label it **Provisional** and identify the exact unresolved decision and what it affects.
 
 Stop after delivering the design. Do not implement it or create tickets. A ready design still leaves local algorithms and private helpers to the implementer.

@@ -2,16 +2,23 @@
 
 Use the structure below, adapting it to the change. Replace the prompts with concrete content. Combine short sections and omit inapplicable subsections. Preserve the behavior mapping, structural decisions, contracts, walkthrough, and readiness judgment in an appropriate form.
 
-# [Change name]
+**This document can be rendered as an interactive HTML page using `node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" render <file>`**
 
-**Status:** Ready for implementation | Provisional
-**Inputs:** Links to established requirements/solution, or specific conversation decisions.
+---
+template: doc
+theme: auto
+title: [Change name]
+status: Ready for implementation | Provisional
+inputs: Links to requirements or decisions
+---
 
-## Design summary
+Lead: One-sentence summary of the selected structure and main reason.
+
+## A Design summary
 
 Describe the selected structure and the main reason for it in a short paragraph. State the scope and relevant constraints. Reference existing code for current facts. Mark proposed code locations explicitly.
 
-## Behavior to code
+## B Behavior to code
 
 | Established behavior | Entry / caller | Responsible module and location | Contract / data | Outcome |
 |---|---|---|---|---|
@@ -21,48 +28,219 @@ Group behaviors that share a path; preserve meaningful differences. A row may cr
 
 For existing code, identify which paths change, which contracts remain compatible, and which neighboring callers must stay isolated. Explain the effect of the shared edit on each distinct caller; avoid listing every reachable file.
 
-## Structure and data
+## C Structure and dependencies
 
-Draw the relevant modules and label the arrows as imports, calls, or events. Identify which parts are reused, changed, or new. Explain responsibilities and dependency rules that the drawing cannot show. Identify where parts are constructed and connected when this is a consequential integration choice.
+```flow LR
+[Existing Module] -> [Changed Module]: imports contract
+[Changed Module] -> [New Module]: calls
+{UI Entry} -> [Changed Module]: invokes
+[Changed Module] -> [(Database)]: persists
+```
 
-Explain the decisive grouping in plain language: which behavior or invariant puts these operations together, and which independent responsibility or dependency justifies a boundary. Link to the decisions below if they already contain that explanation.
+Label arrows as imports, calls, or events. Mark modules as existing, changed (`~`), or new (`+`). Use `flow` component for module relationships and data flow.
 
-Define the key types, identities, relationships, and legal states. Reference existing types where sufficient. Include fields that affect decisions, correctness, or boundaries. Explain conversions between representations, including who validates them and how invalid input is reported.
+Explain responsibilities and dependency rules that the drawing cannot show. Identify where parts are constructed and connected when this is a consequential integration choice.
 
-For stateful designs:
+Explain the decisive grouping in plain language: which behavior or invariant puts these operations together, and which independent responsibility or dependency justifies a boundary.
 
-| State / fact | Authority accepting changes | Persistence / derived views | Access and lifecycle |
-|---|---|---|---|
-| Named state | Module and operation | Relationship to authority | Read/write and creation/cleanup rules |
+## D Key data and types
 
-## Contracts
+Use `kv` blocks for type definitions and their relationships:
 
-For each important interface, show its signature or message shape and explain:
+```kv cols=1
+TaskId: string | Unique identifier for a task, stable across operations
+TaskState: running | cancelled | completed | Discriminated union, see details below
+Result: {text: string} | Payload returned from successful completion
+* Authority: TaskRegistry owns all state transitions
+* Lifecycle: Created at registration, retained until process exit
+```
 
-- Who calls it and under what conditions.
-- What the inputs and outputs mean.
-- What success guarantees and which effects have completed.
-- What can fail and what state remains after failure.
-- Applicable concurrency, ordering, duplicate, stale-result, and retry rules.
+For complex type hierarchies, use `tree`:
 
-For a new or changed public interface, include a concise caller sketch showing inputs, invocation, and outcome handling. Several callers with the same usage can share a sketch; show differences that change policy or effects. Label sketches as proposed; cite an existing caller only when it actually exists.
+```tree
+TaskState
+  running
+    | No result present
+  cancelled
+    | Terminal state, no result
+  completed
+    | Carries Result
+    result: Result
+```
 
-## Execution walkthrough
+Explain conversions between representations:
 
-Trace a representative behavior through the named modules and operations. Add failure or competing-action paths where they affect the structure. Use a sequence or state diagram when order matters. Every step must agree with the contracts and ownership above.
+```kv
+External input: Untrusted string → validation → TaskId
+Storage row: DB record → deserialization → TaskState
+API response: TaskState → serialization → JSON
+* Validation: Reject empty/duplicate IDs at registration
+* Compatibility: Missing result field treated as running state for old records
+```
 
-| Invariant or established constraint | Enforcement point | Observable check for later implementation |
-|---|---|---|
-| What must remain true | Module / operation / mechanism | Scenario and expected result |
+For stateful designs, use `kv` to show ownership:
 
-## Consequential decisions
+```kv cols=1
+Session state: SessionManager | Mutable, persisted to DB, read via snapshot()
+Auth tokens: TokenGenerator | Immutable once issued, 1-hour TTL
+User profile cache: ProfileCache | Derived from DB, refreshed on demand
+* Rule: Only owner mutates state, others read through contract
+* Lifecycle: Sessions created at login, cleaned up on logout or expiry
+```
 
-For each real tradeoff, explain the constraint, the choice it favors, the consequence and cost accepted, and the viable alternative rejected. Omit alternatives when there was no consequential choice. Avoid repeating the summary or describing speculative extension points.
+## E Contracts
 
-Record compatibility behavior that must survive the change. A detailed rollout plan belongs to implementation planning.
+For each important interface, show it as `kv` with metadata:
 
-## Readiness
+```kv cols=1
+register(id: TaskId): AbortSignal | Creates task in running state, returns signal for cancellation
+cancel(id: TaskId): CancelOutcome | Records cancellation if running, idempotent for terminal states
+offerResult(id: TaskId, result: Result): ResultOutcome | Accepts result only if still running
+snapshot(id: TaskId): TaskState? | Returns frozen copy, undefined if not found
+* Caller: UI for cancel/snapshot, Worker for register/offerResult
+* Preconditions: Valid TaskId (non-empty string), unique at registration
+* Success guarantee: State transition completed before return, signal notified
+* Failures: DuplicateTask on register, all others return outcome enum
+* Concurrency: Synchronous on event loop, first terminal transition wins
+* Idempotency: cancel and offerResult are idempotent after terminal state
+```
 
-State whether the completion review passed. List unresolved decisions with their consequences and missing information. Separate architecture blockers from private implementation choices that can safely remain open.
+For caller usage, show with `callout` and code:
 
-Do not include implementation order, tickets, function bodies, approval metadata that has not been supplied, or unrun test results.
+```callout info "Caller sketch (proposed)"
+UI cancellation flow:
+\```typescript
+// User clicks cancel button
+const outcome = await registry.cancel(taskId);
+if (outcome === 'cancelled') {
+  updateUI('Task cancelled');
+} else if (outcome === 'already-completed') {
+  updateUI('Already finished');
+}
+\```
+
+Worker result flow:
+\```typescript
+// Worker finishes computation
+const outcome = registry.offerResult(taskId, result);
+if (outcome === 'accepted') {
+  // Result is now task's final state
+} else if (outcome === 'ignored-terminal') {
+  // Task was already cancelled, discard result
+}
+\```
+```
+
+## F Execution walkthrough
+
+Show flow with `sequence` or `flow` for time-based scenarios:
+
+```sequence
+User -> Registry: cancel(task)
+Registry -> Registry: check state = running
+Registry -> Registry: set state = cancelled
+Registry -> AbortSignal: notify()
+Registry --> User: 'cancelled'
+note Registry: State transition complete
+
+Worker -> Registry: offerResult(task, result)
+Registry -> Registry: check state = cancelled
+Registry --> Worker: 'ignored-terminal'
+note Registry: Task remains cancelled
+```
+
+For invariants, use a table or `kv`:
+
+```kv cols=1
+Cancellation blocks late results: offerResult checks terminal state before accepting
+Repeated cancellation is idempotent: cancel returns outcome based on current state
+First terminal transition wins: Synchronous state check and update
+Stale results cannot publish: State check is authoritative
+* Observable checks: Cancel then offer result (stays cancelled), offer then cancel (stays completed)
+* Enforcement: TaskRegistry synchronous operations, no yielding between check and update
+```
+
+## G Consequential decisions
+
+Use `callout` for each major tradeoff:
+
+```callout warn "Decision: Single registry vs distributed state"
+**Constraint**: B1-B4 require one authority to order cancellation vs completion.
+
+**Choice**: TaskRegistry owns all state, UI and Worker send commands.
+
+**Consequence**: Registry enforces first-terminal-wins rule. No coordination protocol needed.
+
+**Cost**: Registry becomes bottleneck for all task operations. Acceptable for single-process scope.
+
+**Alternative rejected**: Separate cancellation in UI and result acceptance in Worker would require distributed consensus or risk split-brain where both think they won.
+```
+
+```callout ok "Decision: Synchronous state transitions"
+**Constraint**: Single-process deployment, event loop concurrency.
+
+**Choice**: All state checks and updates are synchronous, no async/await in transition logic.
+
+**Consequence**: Terminal state recorded atomically before any notification.
+
+**Cost**: Blocks event loop during transitions. Acceptable for in-memory state with no IO.
+
+**Alternative rejected**: Async transitions would allow reentrant calls between check and update, breaking first-terminal-wins guarantee.
+```
+
+Record compatibility requirements:
+
+```kv
+Preserved APIs: cancel() signature unchanged, existing callers compatible
+Preserved behavior: Terminal states immutable, consistent with v1.2 semantics
+Migration: No stored state format change, safe to deploy without data migration
+* Breaking changes: None
+* Deprecated: None
+```
+
+## H Readiness
+
+State whether the completion review passed:
+
+```callout ok "Ready for implementation"
+All applicable checks passed:
+- Every behavior mapped to module and contract
+- Data types and ownership defined
+- Contracts specify preconditions, effects, failures
+- Walkthroughs complete without inventing new components
+- Invariants have enforcement points
+- No unresolved architectural decisions
+
+Remaining choices are private implementation: map data structure for registry storage, helper extraction for validation logic.
+```
+
+Or for provisional designs:
+
+```callout warn "Provisional - unresolved decision"
+**Blocking decision**: How to handle concurrent processes accessing the same task DB?
+
+**Affected parts**: TaskRegistry persistence mechanism, concurrency guarantees in cancel/offerResult
+
+**Information needed**: Deployment target (single process vs multi-process), DB transaction isolation level
+
+**Independent portions ready**: Type definitions, contract signatures, single-process logic
+```
+
+---
+
+## Rendering this document
+
+To generate an interactive HTML page from this design doc:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" render <this-file>.md
+```
+
+The page will include:
+- Collapsible panels for each section
+- Interactive diagrams (zoom, pan)
+- Syntax-highlighted code
+- Dark/light mode toggle
+- Clickable cross-references
+
+See `node "${CLAUDE_SKILL_DIR}/scripts/am.mjs" help` for more options.
