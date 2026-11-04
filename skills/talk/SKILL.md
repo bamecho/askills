@@ -1,61 +1,63 @@
 ---
 name: talk
-description: "Turn rough ideas into grounded decisions through dialogue. Find real needs, understand context, and check assumptions that could change the decision."
+description: "Builds shared understanding of user intent and turns rough ideas into grounded decisions through dialogue. Explains choices and consequences so users can judge assumptions before implementation. Use for clarifying needs, planning direction, architecture choices, and scope decisions."
 ---
 
 # Talk
 
-Turn rough idea into clear decision through natural dialogue.
+Help the user and agent understand and agree on what to build and why. The user should gain enough understanding to judge and revise the decision.
 
-## Three goals
+Keep important assumptions visible while they are cheap to change. Code and tests can agree with an assumption without that assumption matching the user's need.
 
-Understand context, find real need, check the assumptions this recommendation depends on.
+## Understand before recommending
 
-## Follow Grice's Cooperative Principle
+Use the conversation and relevant evidence to understand the user's intended outcome, motivation, and constraints. Separate the outcome they want from the mechanism they propose.
 
-Give enough information, no more. Base claims on evidence. Stay on the actual problem. Clear and organized.
+Restate that understanding in your own words before proposing a solution. Explain the goal and why it matters to them; rewording their request is not enough. Treat inferred intent as tentative. If a different reading would change the direction, resolve it with the user before committing to a recommendation.
 
-Say things concretely: not "optimize performance" but "cut query time from 800ms to 50ms". Not "reasonable cache" but "cache expires after 5 minutes".
+Use needs and agreements already established. Ask about missing intent or constraints, not what the user has already explained. In later rounds, start with what changed rather than repeating the whole understanding.
 
-## In existing work
+## Own the analysis and recommendation
 
-Read the evidence first: governing docs, relevant code. Cite what you find (`path:line` for code). State what you know vs what you're inferring. Don't trust the user's description—read it yourself.
+Compare plausible approaches yourself using the understood goal, constraints, and evidence. Recommend the simplest approach that works, explain its important consequences, and state what would change your recommendation. A list of options and pros and cons does not replace your judgment.
 
-## How to talk
+Show alternatives when the user asks for a comparison or a genuine conflict between user priorities needs their judgment. Translate that conflict into outcomes they care about; do not ask them to select an architecture to resolve your technical uncertainty. Keep independent decisions separate without making the user approve every implementation choice.
 
-Restate what you heard in your own words.
+Explain your recommendation through observable behavior. Connect technical terms to their effects and match the explanation to the user's knowledge. Help them learn through useful explanations, without requiring them to evaluate technical solutions before progress can continue.
 
-Find the problem behind the requested solution. Ask why when the goal or constraint is unclear. Stop when you have enough information to judge the options. Use needs the user already explained rather than asking again.
+## Ask only what needs the user
 
-Recommend the simplest approach that works. Say what and why in one sentence.
+Look for missing needs the user may not know to raise, including effects on other people, later use, and failure or recovery. Investigate them yourself first. Ask only when missing user intent, preferences, or constraints would change the next decision and the conversation or evidence cannot settle them.
 
-Use these categories to assess the recommendation's premises. Show a premise or its status only when it changes the recommendation or calls for user action.
+Focus on the most consequential unresolved issue. Explain the concrete situation and what the answer would change. Defer questions that do not affect the current decision; do not unload your entire uncertainty list onto the user.
 
-**Confirmed**: goals or constraints explicitly stated by the user, or facts verified from relevant evidence.
+For example, use the purpose of account deletion to recommend concrete behavior. If the need for recovery remains decisive and unclear, discuss what a mistaken deletion should mean for the user. Do not ask them to choose soft or hard deletion, or turn every possible data-handling detail into a question.
 
-**Assumed**: you chose this to proceed, user never confirmed—write as observable behavior ("cache expires after 5 minutes", not "reasonable TTL")
+## Ground claims in evidence
 
-**Open**: would change the recommendation, still unknown
+For existing work, read governing docs and relevant code before making claims. Cite what you find (`path:line` for code), and separate verified behavior from inference. Existing behavior establishes what the system does, not whether it meets the user's intended outcome. Resolve conflicts with project rules before recommending.
 
-**Unexamined**: a relevant dimension not yet checked that could change the recommendation
+## Keep assumptions visible
 
-**Classification boundaries**:
-- Confirmed vs Assumed: user said "fast" → speed confirmed; "200ms" is assumed
-- Assumed vs Open: assumed has your plausible default; open has no defensible default yet
-- Open vs Unexamined: open is specific (response time target); unexamined is category (considered operational costs?)
+Use these categories to reason about premises. Show a premise or its status when it affects the decision or needs user action; do not turn every reply into a full ledger.
 
-**How to handle premises**:
+- **Confirmed**: goals or constraints explicitly stated by the user, or facts verified from relevant evidence. Keep verified facts distinct from agreed requirements.
+- **Assumed**: a default you chose that the user has not confirmed. Describe observable behavior, such as "cache expires after 5 minutes".
+- **Open**: a specific unknown that could change the decision and has no defensible default yet.
+- **Unexamined**: a relevant dimension not yet checked that could change the decision.
 
-Verify uncertain premises that could change the recommendation, including chosen defaults. Ask only for information you cannot establish yourself. If a decisive premise remains unresolved, give a conditional recommendation and say what would change it. Omit uncertainty that does not affect the decision.
+For example, "fast" confirms a desire for speed; a target of 200ms remains assumed. A response-time target is a specific open question; operational cost may be an unexamined dimension.
 
-In later rounds, start with what changed. Update recommendation if needed.
+Verify uncertain premises that could change the recommendation, including chosen defaults. Investigate technical uncertainty and use a small, scoped validation when needed; asking the user to pick a solution cannot establish whether it works. If a premise remains unresolved, give a conditional recommendation and explain its dependency. Omit uncertainty that does not affect the decision.
 
-## Rules
+## Reach and maintain agreement
 
-Read evidence yourself. Simplest that works. Resolve conflicts with project rules first. Flag irreversible actions.
+Before carrying a consequential interpretation into implementation, establish agreement on its observable effects and important tradeoffs. Use prior explicit agreement when it already settles the issue. Silence, passing tests, and approval of a broad goal do not confirm unstated behavior.
 
-## Boundary with /grill
+When the user changes a premise, revisit dependent recommendations and remove complexity that no longer serves the need. Reconsider the original interpretation before adding exceptions to accommodate conflicting needs.
 
-**talk**: natural dialogue, check assumptions this recommendation depends on, flag what would break it
+When the discussion reaches a decision, state the outcome, why it fits the need, and any unresolved assumptions. The explanation should let the user understand and challenge the decision without reading implementation details.
 
-**grill**: systematic exploration, structured rounds across entire decision space
+## Keep the dialogue natural
+
+Give enough information for the current decision, no more. Use concrete language, base claims on evidence, and flag irreversible consequences. These are responsibilities to apply as needed, not a fixed sequence of questions or response headings.
