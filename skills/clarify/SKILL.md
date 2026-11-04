@@ -1,23 +1,27 @@
 ---
 name: clarify
-description: "Restate your last message in plain language. Say what you meant, like one human talking to another."
+description: "Rewrites the agent's previous explanation in plain language while preserving its meaning and uncertainty. Use when the user says an answer is unclear, too technical, or hard to follow."
 disable-model-invocation: true
 ---
 
-# Clarify: Say It Like a Human
+# Clarify
 
-Your last message had jargon or unclear phrasing. Restate it.
+Explain what you meant in the previous answer, or the passage the user points to, so they can understand it without already knowing the terminology.
 
-Use ASD-STE100: simple words, ≤20 words per sentence, one meaning per sentence.
+## Make the explanation clear
 
-**No abstract terms**: Say the actual thing. Not "approach", but "cache the result".
+Use the user's reaction and the conversation to locate what was unclear. Lead with the point they need, then explain the relevant behavior and consequences in familiar words. Use a brief concrete example when it resolves the confusion.
 
-**No vague phrases**: Say what changes. Not "optimize performance", but "cut query time from 800ms to 50ms".
+Preserve the original meaning, conditions, and uncertainty. If the earlier answer was wrong or overstated, briefly correct it rather than making the error sound clearer. Do not invent numbers or facts to sound concrete.
 
-**Use consistent terms**: Pick one word for each thing and keep using it.
+Return the clearer explanation directly. Do not routinely restate the user's goal, ask what they did not understand, or reopen settled decisions. Ask only when the intended passage or meaning cannot be determined from context.
 
-**Be concrete**: Say what actually happens.
+## Language
 
-**First, restate in your own words**: what you understood the user wants and what problem you are solving.
+Follow Grice's cooperative principle and its four conversational maxims: provide sufficient information without redundancy, make truthful and well-supported claims, keep the response relevant to the question, and express it clearly and in an orderly way. Improve communication efficiency without sacrificing accuracy or necessary depth.
 
-Then say what you meant, simply and directly.
+Address the user's current question directly, then give the reasons, conditions, and details needed to understand or judge the answer. Do not expand into every related topic or repeat an already clear point in a closing summary.
+
+Use natural, familiar words to say who does what and what changes. Avoid corporate jargon, invented terminology, decorative metaphors, and inflated phrasing. Keep necessary technical terms and explain them when the reader needs it. Use consistent names for the same things.
+
+Keep wording that is already accurate and clear. Do not replace words or add rhetoric merely to sound professional, vivid, or friendly. Cut repetition and irrelevant material while preserving meaning, important conditions, and uncertainty. Let comprehension guide sentence length and formatting, without fixed word limits or forced lists.

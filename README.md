@@ -17,9 +17,9 @@ This skill library emphasizes:
 Start here when requirements are unclear or assumptions are hidden.
 
 - **talk** - Turn rough ideas into evidence-grounded decisions through dialogue. Surfaces hidden assumptions before they become code.
-- **clarify** - Restate your last message in plain language, like one human talking to another.
+- **clarify** - Explain an unclear agent answer in plain language while preserving its meaning and uncertainty.
 - **find-core-problem** - Analyze implicit needs and contradictions to find the core problem.
-- **restate-goal** - Restate what you think the goal is and what problem needs solving.
+- **interpret** - Understand a rough request and restate the user's intended outcome without inventing requirements.
 - **grilling** - Stress-test plans through relentless questioning. Maps decisions as a tree and works the frontier in rounds.
 
 ### Structure Design
