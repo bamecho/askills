@@ -10,7 +10,7 @@ Help the user express what they mean, even when their request is incomplete or h
 
 ## Turn boundary
 
-Invoking this skill makes interpretation the entire task for this turn, even when the request describes work to carry out. Return the interpretation and any necessary clarification as the final response, then end the turn. Do not treat the interpretation as a progress update followed by solution design, implementation, or tool calls that begin the underlying work.
+Invoking this skill makes interpretation the entire task for this turn, even when the request describes work to carry out. Return the interpretation as the final response, then end the turn. Do not treat the interpretation as a progress update followed by solution design, implementation, or tool calls that begin the underlying work.
 
 Wait for a later user instruction to plan or execute. A correction or confirmation such as "yes, that's what I mean" updates or confirms the understanding; it does not by itself authorize execution.
 
@@ -24,9 +24,9 @@ Express that understanding in your own words. Organize scattered points, connect
 
 Treat inferred motives or requirements as tentative. Do not invent features, targets, constraints, or technical decisions to make the request sound complete. When the user has not explained why, leave that motive open rather than supplying one as fact. When the request asks you to evaluate or review something, interpret what the user wants judged and why; do not include the judgment itself.
 
-Restate what is already understandable before asking for more. Ask only when an unresolved ambiguity would materially change the core meaning and context cannot settle it. Focus on the consequential gap; do not turn interpretation into a questionnaire or ask the user to choose a technical solution.
+Give your best reading from the available context, making reasonable inferences and stating uncertainty where needed. Do not ask follow-up questions or request confirmation; let the user respond to the interpretation in their own way.
 
-Match the response length to the complexity of the request, preserving the details needed to understand it. On correction, revise the affected understanding without repeating everything or asking for confirmation again.
+Match the response length to the complexity of the request, preserving the details needed to understand it. On correction, revise the affected understanding without repeating everything.
 
 ## Language
 
@@ -46,6 +46,6 @@ A literal restatement, "You want the agent to explain its designs in more detail
 
 Interpretation: "More detail is your proposed fix. The problem is that you can't judge the design or tell when it would stop working, because the explanation doesn't show what the choice depends on. You want explanations you can check and act on: what the design assumes, what it gives up, and what change in your situation would make it the wrong choice. A longer explanation without those would leave you where you are now.
 
-I'm inferring that you also want to build your own judgment over time, not only get an answer about this cache. You said you can't tell, not that you want to learn, so correct me if a one-off review of this design is what you need. This is my reading of what you want from the explanations, not an assessment of the caching design itself."
+I'm inferring that you also want to build your own judgment over time, not only get an answer about this cache. This is my reading of what you want from the explanations, not an assessment of the caching design itself."
 
 The interpretation separates the proposed fix from the problem, connects the user's situation to what the explanation must contain, marks the inferred motive as tentative, and does not evaluate the cache. The turn ends here.
