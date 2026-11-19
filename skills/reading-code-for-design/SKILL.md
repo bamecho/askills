@@ -9,61 +9,74 @@ Help the reader form a design judgment from code they can inspect. Start with on
 
 The reader may approve plans and merge diffs without having read the surrounding code. Aim to leave them able to judge two things themselves: how a requirement turns into a rule placed in the code, and how the part of the system around the change is organized.
 
-Work in the conversation and in the user's language. Keep the walkthrough and its source links together. Write a design document if the user asks for one. Treat implementation as a separate request.
+Work in the conversation and in the user's language. Write a design document if the user asks for one. Treat implementation as a separate request.
 
-## Write for a reader new to the codebase
+## Investigate
 
-Use plain words. When a term such as caller, boundary, or contract carries the point, say what it means in this code the first time it appears. Keep each step to what the reader needs in order to open the linked source and see the claim for themselves. Prefer one traced case over a broad survey.
-
-## Follow one existing case
+Do this work before writing the answer. Report only what the answer needs.
 
 1. State a concrete action or event, the starting data or state, and what someone can observe today. State the requested change to that case. If the feature is new, start with an existing behavior that supplies its entry point, data, or integration boundary.
 2. Turn the request into the rule or responsibility it adds, such as "reject a duplicate ID before any write" or "show only active items on this screen". The kind of rule decides where to look next.
-3. Find the real entry point. Follow the input to the code that makes the relevant decision, then to the result, write, or external effect. Distinguish what the code shows from what you observed by running it. Name assumptions or gaps that could change the judgment.
-4. Give the reader a path they can follow. Link the relevant file and line or symbol at each important step. Say what to look for there, what data enters or leaves, and why the next step matters. Use a short call path or a small excerpt when it makes the source easier to read.
+3. Find the real entry point. Follow the input to the code that makes the relevant decision, then to the result, write, or external effect. Distinguish what the code shows from what you observed by running it.
+4. Read past the edited lines. Find who decides whether an action is accepted, who performs the effect, and which callers rely on those rules. A rule about what appears on a screen may belong to the screen. A rule about which records may be written may need to cover every entry point that writes them.
+5. Trace a second path when it could change the decision. Pick a caller, failure, or input that exercises a meaningful difference. Confirm that seemingly shared paths reach the same decision or effect.
+6. For a meaningful boundary choice, compare the simplest plausible change with the proposed structure: which callers each covers, which code must change together, and what new dependency it adds. Keep an existing operation or a local function when it meets the need.
+7. When a diff exists, trace the same case through both versions and check the unchanged callers that the change relies on.
 
-## Read past the edited lines
+Stop when the evidence explains where the change belongs and what it could affect.
 
-Follow the calls and data just far enough to answer the design question. Find who decides whether an action is accepted, who performs the effect, and which callers rely on those rules. Read unchanged code when it provides an answer. A rule about what appears on a screen may belong to the screen. A rule about which records may be written may need to cover every entry point that writes them.
+## Answer format
 
-Trace a second path when it could change the decision. Pick a caller, failure, or input that exercises a meaningful difference. Confirm that seemingly shared paths reach the same decision or effect. Stop expanding when the evidence explains where the change belongs and what it could affect. State any search limit that affects that conclusion.
+Fit the answer on one screen. Use these parts in this order and leave out a part that has nothing to say:
 
-## Judge the change in the same case
+1. **Conclusion.** Two or three sentences: where the rule belongs, whether the plan or diff puts it there, and what it leaves uncovered.
+2. **Path diagram.** A text diagram with real symbol names. Show the current paths, and when the change moves a rule or redirects a path, show the plan's version and the recommended version under it. Mark where the rule sits and any path that skips it.
+3. **Why.** One or two sentences naming which callers the recommended place covers and why the alternative misses some.
+4. **Where to look.** Two to four source links. Give each one line saying what the reader will see there. Quote a few lines only when a condition or ordering detail decides the result.
+5. **Check before approving or merging.** One specific thing to confirm, tied to an observable case. Label it as proposed until it runs. Use test results only for the cases they cover.
+6. **Takeaway.** One sentence the reader can reuse on similar changes.
 
-Use the current path to show where the new behavior belongs. Explain what that code should decide, what the caller supplies, and what result the caller can rely on. When the proposed structure is hard to picture, show a small caller sketch using the same case. Mark proposed code and behavior clearly.
-
-For a meaningful boundary choice, walk the same case through the simplest plausible change and the proposed structure. Show which callers each choice covers, which code would need to change together, and what new dependency or coordination it introduces. Keep an existing operation or a local function when it meets the need. Explain the condition that would justify adding an abstraction when that is the decision at issue.
-
-## Use the judgment in review
-
-Fit the walkthrough to where the reader is in their work:
-
-- **Before approving a plan**, check that the plan places the rule where every relevant path passes through it, and name what the plan leaves unaddressed.
-- **Before merging a diff**, trace the same case through both versions. Check the unchanged callers and contracts that the change relies on.
-
-Give the reader a place to look and something specific to check. Pair an observable case with the responsibility that should enforce it. Name a sign in the code that would challenge the design, such as a second caller bypassing the rule or a caller handling details that should belong to the shared operation. Use test results as evidence for the cases they cover. Label a check as proposed until it runs.
-
-## Close with what the reader now knows
-
-End with a few lines on the part of the system the walkthrough covered: the entry points, the operation that owns the rule, and the callers that depend on it. State the lesson that carries over to similar changes, such as "a rule about written records belongs where every writer passes". Keep it short enough to reread before the next task in this area.
+Use plain words. When a term such as caller, boundary, or contract carries the point, say what it means in this code. If an assumption or a search limit could change the conclusion, add one line under the conclusion. Put further detail after the takeaway only when the user asks for it.
 
 ## Practice mode
 
-Use practice mode only when the user asks for it, for example "practice mode" or "let me guess first". Otherwise give the walkthrough without questions.
+Use practice mode only when the user asks for it, for example "practice mode" or "let me guess first". Otherwise give the answer without questions.
 
-In practice mode, before showing your answer at a checkpoint, ask one short question the reader can answer in a sentence, then wait:
+Skip trivial edits such as copy or formatting changes. Otherwise, before the answer, show the current path diagram and ask one short question, then wait:
 
 - Before approving a plan: "Where do you think this rule should go?"
 - Before merging a diff: "Besides the code you changed, what else could this affect?"
 
-Ask only when the change involves where a rule belongs or what it affects. Skip trivial edits such as copy or formatting changes. After the reader answers, give the walkthrough and compare it with their answer. Say what their guess got right, which code it missed, and what to look for next time. Treat a wrong guess as the useful part of the exercise. If the reader says "skip", give the walkthrough directly.
+After the reader answers, give the answer in the format above, adding one line after the conclusion that compares it with their guess: what they got right and which path they missed. If the reader says "skip", give the answer directly.
 
 ## Example
 
-Suppose an edit form and a bulk import both write customer records. A request to reject duplicate customer IDs applies to both. The rule is about which records may be written, so start with the edit form and show the call that writes a record. Then follow import far enough to see whether it reaches that same call.
+A plan proposes rejecting duplicate customer IDs by adding a check to the edit form. File names and line numbers below are illustrative.
 
-If both reach one write operation, a check in the form covers form submissions. A form check leaves imports able to write the same ID. A guarantee at the shared write boundary can cover both callers. If simultaneous writes are possible, follow the write to the point that can enforce uniqueness across both attempts.
+> **Conclusion:** The duplicate check belongs in `saveCustomer()`, not the edit form. The plan only changes the form, so bulk import can still write a duplicate ID.
+>
+> ```text
+> Current:      Edit form   → saveCustomer() → write
+>               Bulk import → saveCustomer() → write
+>
+> Plan:         Edit form   → [check] → saveCustomer() → write
+>               Bulk import ──────────→ saveCustomer() → write   ← skips the check
+>
+> Recommended:  Edit form   ┐
+>               Bulk import ┴→ saveCustomer() → [check] → write
+> ```
+>
+> **Why:** Both entry points call `saveCustomer()`, so one check there covers both.
+>
+> **Where to look:**
+> - `form.ts:42`: submit calls `saveCustomer()`
+> - `import.ts:88`: each row calls `saveCustomer()`
+> - `customer.ts:15`: nothing checks for duplicates before the write
+>
+> **Check before approving:** When import hits a duplicate, does it skip the row or fail the whole batch? The plan does not say.
+>
+> **Takeaway:** For a rule about which data may be written, find every writer before choosing where to put it.
 
-For review, point to that enforcement and check what each caller does when it encounters a duplicate. A diff that only adds form validation leaves a path to the same write. In a real walkthrough, cite the calls and the enforcement site that support those claims.
+If simultaneous writes are possible, the check in `saveCustomer()` is not enough on its own; follow the write to the point that can enforce uniqueness, such as a database constraint, and say so in the conclusion.
 
-In practice mode, the reader might first answer "in the edit form". The comparison then shows the import path reaching the same write, and the carry-over lesson is to look for every writer before placing a rule about written records.
+In practice mode, the reader sees the current diagram first. If they answer "in the edit form", the comparison line says the form check is right for form submissions but misses `import.ts:88`.
