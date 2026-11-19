@@ -25,58 +25,39 @@ Do this work before writing the answer. Report only what the answer needs.
 
 Stop when the evidence explains where the change belongs and what it could affect.
 
-## Answer format
+## Walk the reader through the code
 
-Fit the answer on one screen. Use these parts in this order and leave out a part that has nothing to say:
+When the walkthrough visits several places, open with a one-line reading route. Use Markdown links separated by `→`. Give each link a short label that says what to look for and points to the relevant line or symbol. Add a second short route when another path changes the judgment.
 
-1. **Conclusion.** Two or three sentences: where the rule belongs, whether the plan or diff puts it there, and what it leaves uncovered.
-2. **Path diagram.** A text diagram with real symbol names. Show the current paths, and when the change moves a rule or redirects a path, show the plan's version and the recommended version under it. Mark where the rule sits and any path that skips it.
-3. **Why.** One or two sentences naming which callers the recommended place covers and why the alternative misses some.
-4. **Where to look.** Two to four source links. Give each one line saying what the reader will see there. Quote a few lines only when a condition or ordering detail decides the result.
-5. **Check before approving or merging.** One specific thing to confirm, tied to an observable case. Label it as proposed until it runs. Use test results only for the cases they cover.
-6. **Takeaway.** One sentence the reader can reuse on similar changes.
+Introduce one concrete case and the decision it raises. Start the walkthrough at the first stop and explain the current behavior in reading order.
 
-Use plain words. When a term such as caller, boundary, or contract carries the point, say what it means in this code. If an assumption or a search limit could change the conclusion, add one line under the conclusion. Put further detail after the takeaway only when the user asks for it.
+Use short paragraphs or a short sequence of steps. At each step, name the function or condition to read, explain what it does with the example, and show why it leads to the next step. Put the source link next to the explanation. Bring in an unchanged caller when it changes the judgment. Explain terms through what the code does.
+
+Once the reader has the evidence, explain how it supports the design or review judgment. Follow the same example through the proposed change so the reader can see the effect. Give one concrete check in the diff or one observable case to run. Say which checks you ran and what they showed. Mention an assumption or search limit where it affects the judgment.
+
+Use prose by default. Let the case determine the length and headings. Include a diagram or quote code when the user asks for it.
 
 ## Practice mode
 
 Use practice mode only when the user asks for it, for example "practice mode" or "let me guess first". Otherwise give the answer without questions.
 
-Skip trivial edits such as copy or formatting changes. Otherwise, before the answer, show the current path diagram and ask one short question, then wait:
+Skip trivial edits such as copy or formatting changes. Walk the reader through the current code and give the relevant source links. Pause before the design or review judgment. Ask one short question they can answer from the code, then wait.
 
 - Before approving a plan: "Where do you think this rule should go?"
 - Before merging a diff: "Besides the code you changed, what else could this affect?"
 
-After the reader answers, give the answer in the format above, adding one line after the conclusion that compares it with their guess: what they got right and which path they missed. If the reader says "skip", give the answer directly.
+After the reader answers, continue the walkthrough from that point. Explain which code supports their answer or leads to a different judgment. If the reader says "skip", continue directly.
 
 ## Example
 
-A plan proposes rejecting duplicate customer IDs by adding a check to the edit form. File names and line numbers below are illustrative.
+A customer application creates records through a form and a bulk importer. A plan adds a duplicate ID check to the form. The file names and line numbers are illustrative.
 
-> **Conclusion:** The duplicate check belongs in `saveCustomer()`, not the edit form. The plan only changes the form, so bulk import can still write a duplicate ID.
+> **Reading route** Read the form handler (`form.ts:42`) → Check the bulk importer (`import.ts:88`) → Find the shared write (`customer.ts:15`)
 >
-> ```text
-> Current:      Edit form   → saveCustomer() → write
->               Bulk import → saveCustomer() → write
+> Suppose customer ID `42` already exists. Start at the form's submit handler. It passes the new record to `saveCustomer()`. Next, read the import loop to see how a row gets saved.
 >
-> Plan:         Edit form   → [check] → saveCustomer() → write
->               Bulk import ──────────→ saveCustomer() → write   ← skips the check
+> The importer calls `saveCustomer()` for each row. A row with ID `42` can reach that call even if the form rejects the same ID. Follow `saveCustomer()` to the write that both paths use.
 >
-> Recommended:  Edit form   ┐
->               Bulk import ┴→ saveCustomer() → [check] → write
-> ```
->
-> **Why:** Both entry points call `saveCustomer()`, so one check there covers both.
->
-> **Where to look:**
-> - `form.ts:42`: submit calls `saveCustomer()`
-> - `import.ts:88`: each row calls `saveCustomer()`
-> - `customer.ts:15`: nothing checks for duplicates before the write
->
-> **Check before approving:** When import hits a duplicate, does it skip the row or fail the whole batch? The plan does not say.
->
-> **Takeaway:** For a rule about which data may be written, find every writer before choosing where to put it.
+> Enforce uniqueness at that shared write so both paths obey the rule. To check the implementation, import a row with ID `42`. The row should be rejected and the existing record should remain intact.
 
-If simultaneous writes are possible, the check in `saveCustomer()` is not enough on its own; follow the write to the point that can enforce uniqueness, such as a database constraint, and say so in the conclusion.
-
-In practice mode, the reader sees the current diagram first. If they answer "in the edit form", the comparison line says the form check is right for form submissions but misses `import.ts:88`.
+In practice mode, pause after the reader has followed both callers. Ask where the duplicate ID rule would cover both paths.
