@@ -8,7 +8,7 @@ The authority decides whether a proposed state change is legal. Identify the mod
 
 To select it:
 
-1. Name the fact precisely and trace all paths that create, change, or delete it, including restoration and synchronization when relevant. For new code, list the proposed writers.
+1. Name the fact precisely and trace all paths that create, change, or delete it, including restoration and synchronization when relevant. For new code, list the proposed writers. When a delegated state exploration already traced these paths, start from its findings.
 2. Find who has authoritative evidence for the fact and who has enough information to enforce its rules. An observer's approximation of a remote fact is not another authority.
 3. Group changes that must be accepted consistently. Check which existing component owns those rules and the lifecycle; the nearest database or caller is not automatically the right owner.
 4. Route other writers through that decision, or explain why they actually own different facts. For each rejected candidate, identify the missing information or duplicated rule that makes it unsuitable.

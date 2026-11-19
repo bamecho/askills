@@ -5,7 +5,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 ## Baseline preconditions
 
 - Launch Notes at `http://127.0.0.1:4173` with a disposable data directory.
-- Set `NOTES_DATA_DIR=/tmp/notes-verify-$RUN_ID` so concurrent runs do not share state.
+- Set `NOTES_DATA_DIR=/tmp/notes-verify-$RUN_ID` for the server and CLI so concurrent runs do not share state.
 - Seed notes titled `Quarterly plan` and `Grocery list`.
 - Put `control-notes` and the `notes` CLI on `PATH`.
 - Run `control-notes doctor` and require the expected URL, data directory, and build revision.
@@ -17,7 +17,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 - Prefer ARIA roles and accessible names over CSS selectors or DOM position.
 - Treat every command as literal. Keep quoted names and flags unchanged.
 - Run browser actions through `control-notes browser`.
-- Run terminal actions through `control-notes cli -- <command>`.
+- Run `notes` commands directly with the same disposable data directory.
 - Restore seeded data after a mutation. Do not remove proof artifacts during cleanup.
 
 ## Proof and skip reporting

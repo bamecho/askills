@@ -26,7 +26,8 @@ Start here when requirements are unclear or assumptions are hidden.
 
 Design interfaces and ownership before writing code.
 
-- **shape** - Design codebase structure before implementation. Explores two approaches in parallel, synthesizes one design doc.
+- **shape** - Design code structure before implementation: responsibilities, data, contracts, flows, and boundaries, written as one design doc. Delegates state exploration to a subagent when lifecycle paths need investigation.
+- **discovering-state-machines** - Trace the lifecycle rules behind a behavior in existing code and return cited findings. Runs as shape's exploration subagent or on its own.
 - **domain-modeling** - Domain-driven design patterns and modeling.
 - **wayfinder** - Plan large work as a shared map of decision tickets in `docs/wayfinder/`. Resolve one at a time until the path is clear.
 
@@ -49,16 +50,12 @@ Write clear explanations and documentation.
 - **writing-prompts** - Write system prompts, tool descriptions, and skill instructions that models can follow.
 - **plain-writing** - Write clear prose: simple words, complete sentences, no jargon, 25 specific rules.
 - **answer-me-with-html** - Turn complex answers into visual HTML explainers with diagrams and interactive elements.
-- **creating-artifacts** - Create shareable HTML pages (plans, proposals, reports) that others can review and comment on.
-- **creating-views** - Render interactive HTML views inline: charts, dashboards, explorable diagrams, UI mockups.
 
 ### Skill Development
 
 Build and manage skills themselves.
 
 - **building-skills** - Create well-structured skills: naming, frontmatter, progressive disclosure, MCP integration.
-- **building-agents** - Create custom agents with specific instructions, tools, and MCP servers.
-- **building-schedules** - Set up schedules for reminders and recurring checks.
 
 ### Research & Investigation
 
@@ -72,7 +69,7 @@ Delegate research to background agents.
 Maintain consistent code quality.
 
 - **typescript-best-practices** - TypeScript conventions and patterns.
-- **no-comments** - Write self-documenting code.
+- **no-comments** - Keep comments brief and skip comments that repeat the code.
 - **unslop** - Remove unnecessary verbosity from code and prose.
 
 ## 🚀 Usage
@@ -110,7 +107,6 @@ Skills are invoked with `/<skill-name>` in your AI assistant:
 ### Documentation
 1. `/explaining-code` - Generate technical explanation
 2. `/plain-writing` - Clean up the prose
-3. `/creating-artifacts` - Create shareable page if needed
 
 ## 📖 Language Style
 

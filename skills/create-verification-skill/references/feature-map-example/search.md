@@ -17,7 +17,7 @@ Search lets a user find notes by title or body text, inspect a matching note, an
 - Press `/` in the browser while focus is outside an editable field.
 - Run `notes search <query>` in a terminal.
 
-## Driving it with control-notes
+## Driving it with control-notes and the Notes CLI
 
 Preconditions:
 
@@ -32,8 +32,8 @@ Preconditions:
 - **Open result.** Choose `Quarterly plan`. Run `control-notes browser click --role link --name "Quarterly plan"`. The dialog closes and the editor heading reads `Quarterly plan`.
 - **Empty state.** Reopen search and enter `volcano`. Run `control-notes browser fill --role searchbox --name "Search notes" --value "volcano"`. A status named `No matching notes` appears after search completes.
 - **Clear query.** Choose `Clear search`. Run `control-notes browser click --role button --name "Clear search"`. The searchbox is empty and the `Recent notes` region replaces the result list.
-- **CLI match.** Search from the terminal. Run `control-notes cli -- notes search "quarterly" --format json`. Exit code `0` and stdout contain one object whose title is `Quarterly plan`.
-- **CLI miss.** Search for an absent value. Run `control-notes cli -- notes search "volcano" --format json`. Exit code `0` and stdout are `[]`.
+- **CLI match.** Run `notes search "quarterly" --format json`. The command exits with code `0`. Its output contains one item titled `Quarterly plan`.
+- **CLI miss.** Run `notes search "volcano" --format json`. The command exits with code `0` and returns `[]`.
 - **Proof.** Capture the populated result state. Run `control-notes browser snapshot --aria --path artifacts/search/results.aria.txt` and `control-notes browser screenshot --path artifacts/search/results.png`. Both artifacts identify Notes, the query, and `Quarterly plan`.
 
 ## Gotchas

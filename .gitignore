@@ -14,3 +14,4 @@ Thumbs.db
 node_modules/
 __pycache__/
 skills-lock.json
+tmp/

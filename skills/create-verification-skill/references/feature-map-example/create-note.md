@@ -15,7 +15,7 @@ Create note lets a user save a titled note from the browser or CLI, cancel an un
 - Press `n` in the browser while focus is outside an editable field.
 - Run `notes create --title <title> --body <body>` in a terminal.
 
-## Driving it with control-notes
+## Driving it with control-notes and the Notes CLI
 
 Preconditions:
 
@@ -28,7 +28,7 @@ Preconditions:
 - **Save note.** Choose `Save note`. Run `control-notes browser click --role button --name "Save note"`. A status named `Note saved` appears and the heading reads `Release checklist`.
 - **Confirm persistence.** Return to the note list and reopen the note. Run `control-notes browser click --role link --name "All notes"` and `control-notes browser click --role link --name "Release checklist"`. The editor shows both saved values.
 - **Cancel draft.** Open a new note, enter `Discard me`, and choose `Cancel`. Run `control-notes browser click --role button --name "New note"`, `control-notes browser fill --role textbox --name "Title" --value "Discard me"`, and `control-notes browser click --role button --name "Cancel"`. The note list returns and has no `Discard me` link.
-- **CLI entry.** Create a second note. Run `control-notes cli -- notes create --title "CLI note" --body "Created from terminal" --format json`. Exit code `0` and stdout contain the new note ID and title.
+- **CLI entry.** Create a second note. Run `notes create --title "CLI note" --body "Created from terminal" --format json`. The command exits with code `0`. Its output contains the new note ID and title.
 - **Proof.** Reopen both saved notes from `All notes`. Run `control-notes browser snapshot --aria --path artifacts/create-note/list.aria.txt` and `control-notes browser screenshot --path artifacts/create-note/list.png`. The artifacts show `Release checklist` and `CLI note`.
 
 ## Gotchas
