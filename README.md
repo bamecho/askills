@@ -27,8 +27,8 @@ Start here when requirements are unclear or assumptions are hidden.
 Design interfaces and ownership before writing code.
 
 - **shape** - Design code structure before implementation: responsibilities, data, contracts, flows, and boundaries, written as one design doc. Delegates state exploration to a subagent when lifecycle paths need investigation.
+- **reading-code-for-design** - Follow a concrete case through existing code to judge where a change belongs and what to check in the diff. Say "practice mode" to guess first and compare with the code.
 - **discovering-state-machines** - Trace the lifecycle rules behind a behavior in existing code and return cited findings. Runs as shape's exploration subagent or on its own.
-- **domain-modeling** - Domain-driven design patterns and modeling.
 - **wayfinder** - Plan large work as a shared map of decision tickets in `docs/wayfinder/`. Resolve one at a time until the path is clear.
 
 ### Verification & Quality
@@ -36,7 +36,6 @@ Design interfaces and ownership before writing code.
 Systematic verification from unit tests to end-to-end proof.
 
 - **proving-changes** - Prove that fixes and features work end-to-end. Reproduces failures, exercises real paths, collects independent evidence.
-- **verification-design** - Design verification strategy for complex changes.
 - **create-verification-skill** - Generate custom verification skills for specific scenarios.
 - **maintain-verification-skill** - Update and improve existing verification skills.
 - **tdd** - Test-driven development workflow.
@@ -62,7 +61,6 @@ Build and manage skills themselves.
 Delegate research to background agents.
 
 - **research** - Investigate questions against primary sources, capture findings as Markdown.
-- **grill-with-docs** - Research with document grounding for deeper questioning.
 
 ### Code Standards
 
@@ -82,6 +80,10 @@ Skills are invoked with `/<skill-name>` in your AI assistant:
 
 ```
 /shape Design the authentication module structure
+```
+
+```
+/reading-code-for-design We need a new save rule. Which callers write the record, and where should the rule go?
 ```
 
 ```
