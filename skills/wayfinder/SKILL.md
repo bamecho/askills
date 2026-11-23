@@ -153,7 +153,7 @@ Every ticket is either **HITL** — human in the loop, worked _with_ a human who
 
 - **Research** (AFK): Reading documentation, third-party APIs, or local resources like knowledge bases to surface a fact a decision waits on. Resolved by a subagent that calls the Skill tool with "research". Use when knowledge outside the current working directory is required.
 - **Prototype** (HITL): Raise the fidelity of the discussion by making a cheap, rough, concrete artifact to react to — an outline, a rough take, a stub, or UI/logic code, by calling the Skill tool with "prototype". Links the prototype as an asset. Use when "how should it look" or "how should it behave" is the key question.
-- **Grilling** (HITL): Conversation. The default case. Always call the Skill tool twice, for "grilling" and "domain-modeling".
+- **Grilling** (HITL): The default ticket type. Load `grilling` to work through the decision with the user.
 - **Task** (HITL or AFK): Manual work that must happen before a _decision_ can be made — nothing to decide, prototype, or research, but the discussion is blocked until it's done. Signing up for a service so its API can be judged, provisioning access, moving data so its shape can be seen. This is the one type that _does_ rather than decides — and it earns its place by unblocking a decision, not by delivering the destination. The agent drives it alone where it can (AFK); otherwise it hands the human a precise checklist (HITL). Resolved when the work is done; the answer records what was done and any resulting facts (credentials location, new URLs, row counts) later tickets depend on.
 
 ## Fog of war
@@ -187,7 +187,7 @@ Two modes. Either way, **never resolve more than one ticket per session** — wi
 
 User invokes with a loose idea.
 
-1. **Name the destination.** Call the Skill tool twice, for "grilling" and "domain-modeling", to pin down what this map is finding its way to — the spec, decision, or change. The destination fixes the scope, so it's settled first.
+1. **Name the destination.** Use `grilling` to agree on the spec, decision, or change the map should reach. The destination sets the scope.
 2. **Map the frontier.** Grill again, **breadth-first** this time: fan out across the whole space rather than deep on any one thread, surfacing the open decisions and the first steps takeable now. **If this surfaces no fog** — the way to the destination is already clear, the whole journey small enough for one session — you don't need a map. Stop and ask the user how they'd like to proceed.
 3. **Create the directory** — `docs/wayfinder/<effort-slug>/` with `tickets/` and `resolved/` — and write `map.md`: Destination and Notes filled in, the fog sketched into **Not yet specified**, Decisions-so-far and Out-of-scope empty.
 4. **Write the tickets you can specify now**, each with its `Blocked by:` filled in as you go. Everything you can't yet specify stays in the fog — the **Not yet specified** section.
@@ -204,7 +204,7 @@ User invokes with a map (effort slug or directory). A ticket is **optional** —
 
 1. **Run the frontier script**, then load `map.md` — the low-res view, not every ticket body. If anything prints above FRONTIER, it is an integrity problem: clear it before taking a new ticket. A previous session left a resolution half-filed, and finishing it costs `--resolve` (or `--sync-map`) where redoing the ticket costs a session.
 2. Choose the ticket. If the user named one, use it. Otherwise take the first ticket in FRONTIER. **Claim it**: set `Claimed:` before any work.
-3. Resolve it — **zoom as needed**: read the full body of any related or resolved ticket on demand; call the Skill tool for whichever skills the `## Notes` block names. If in doubt, call the Skill tool twice, for "grilling" and "domain-modeling".
+3. **Resolve the ticket.** Read related or resolved tickets as needed. Load available skills named in the `## Notes` block. Use `grilling` for decisions that need the user's input.
 4. Record the resolution, **in this order**: append `## Answer` with its `Gist:` line to the ticket, then file it. Answer first, so that an interrupted session loses a file move rather than the thinking — and `--resolve` refuses a ticket with nothing recorded, which enforces that order.
    ```bash
    python3 skills/bam-mode/wayfinder/scripts/frontier.py <effort-slug> --resolve <ticket>

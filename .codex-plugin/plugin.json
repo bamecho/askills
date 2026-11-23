@@ -7,18 +7,12 @@
   },
   "skills": "./skills/",
   "interface": {
-    "displayName": "Myelin Skills",
+    "displayName": "Skills",
     "shortDescription": "Agent method routing and engineering workflows.",
-    "longDescription": "Collection of skills for agent effectiveness: method router (8 principles), grilling, assumption-gated thinking, codebase design, domain modeling, and verification workflows.",
-    "developerName": "Bam",
+    "longDescription": "Collection of skills for agent effectiveness: method router (8 principles), grilling, assumption-gated thinking, codebase design, and verification workflows.",
     "category": "Productivity",
     "capabilities": [
       "Skills"
-    ],
-    "defaultPrompt": [
-      "/agent-method-router [your task]",
-      "/think [question to analyze]",
-      "/grill-me on [topic]"
     ]
   }
 }

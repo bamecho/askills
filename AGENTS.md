@@ -2,14 +2,14 @@
 
 ## Project structure
 
-- Edit the plugin's skills in `skills/<skill-name>/SKILL.md`. The manifest at `.codex-plugin/plugin.json` points Codex to `skills/`, and `README.md` lists the skills by purpose.
+- Edit the plugin's skills in `skills/<skill-name>/SKILL.md`. Skills in `deprecated-skills/` are kept for reference only and are not loaded. The manifest at `.codex-plugin/plugin.json` points Codex to `skills/`, and `README.md` lists the skills by purpose.
 - Keep scripts, references, and examples with the skill that uses them.
 - Use `rules/` for companion rules. Treat `copy/skills-main/` as a reference copy and `.agents/` as local runtime configuration.
 
 ## Local development commands
 
 - Run commands from the repository root. Invoke a skill as `/<skill-name>` in a supported assistant, for example `/shape Design the authentication module`.
-- Run `node skills/shape/scripts/am.mjs render skills/shape/references/worked-example.md --no-open -o /tmp/myelin-shape.html` to render a sample design document locally. Use the same script's `lint` command to check a renderer draft against its writing rules.
+- Run `node skills/answer-me-with-html/scripts/am.mjs render <draft.md> --no-open` to render an HTML page locally. Use the same script's `lint` command to check a draft against its writing rules.
 - Run `python3 skills/wayfinder/scripts/frontier.py --help` for map commands. Pass an effort directory to list its ready, claimed, and blocked tickets.
 
 ## Style and naming
