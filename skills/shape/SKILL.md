@@ -64,6 +64,16 @@ OrderState = AwaitingShipment OR Shipped (with TrackingNumber) OR Cancelled (wit
 - Split a lifecycle stage into its own type only when callers repeatedly need what that stage promises. If a state only changes a label, a status field is enough.
 - Wrap a primitive in its own type only when a rule applies to it or two values are easy to confuse, such as two ids.
 
+For a lifecycle, also write each transition: the state it accepts, the input it needs, and the state it produces. Name the rejection for every other state.
+
+```text
+ship:   AwaitingShipment AND TrackingNumber -> Shipped
+cancel: AwaitingShipment -> Cancelled
+ship or cancel in any other state -> AlreadyShipped or AlreadyCancelled
+```
+
+When a stage has its own type, write its transition as a pure function that accepts only that stage, such as `ship(order: AwaitingShipmentOrder, tn: TrackingNumber): ShippedOrder`. The public operation in step 5 loads the data, checks it into a state type, rejects the other states, calls the transition, and saves the result. Step 4 decides how that save stays correct when another update races it.
+
 Write the types in the project's language and follow its conventions.
 
 ### 4. Give every rule a guarantee

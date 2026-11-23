@@ -29,7 +29,7 @@ When a user asks for every state machine in an application, first list candidate
 Return the findings in your final message:
 
 - **Scope and source**: the behavior traced, the paths followed, the git revision and any relevant uncommitted changes, and search limits.
-- **Lifecycle**: the states and transitions relevant to the design questions.
+- **Lifecycle**: the states and transitions relevant to the design questions. For each state, list the fields that code reads or requires in that state. Report combinations that the current representation allows but the requirements forbid, such as a `Shipped` status with no tracking number.
 - **Findings**: for each consequential finding, the current behavior, evidence as `path:line` or `path:symbol`, and its design implication. Label structural suggestions as suggestions.
 - **Open questions**: what is unknown, what would settle it, and which design decision it affects.
 

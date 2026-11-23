@@ -1,9 +1,9 @@
 ---
-name: reading-code-for-design
+name: design-walkthrough
 description: "Traces a business case from the trigger to the result and judges whether the types, contracts, and module boundaries fit. Use to understand a workflow in existing code or assess a proposed design, implementation plan, or AI coding diff."
 ---
 
-# Reading code for design
+# Design walkthrough
 
 Follow one business case from what starts it to what happens as a result. Use the case to explain one design decision the reader can verify.
 
