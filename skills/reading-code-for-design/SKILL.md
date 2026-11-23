@@ -1,13 +1,11 @@
 ---
 name: reading-code-for-design
-description: "Guides the reader through existing code to judge where a feature or rule belongs. Use before approving an implementation plan or merging a diff, when the reader needs to see the current behavior, ownership, and callers behind a design, an abstraction, or a change."
+description: "Walks through a business case to judge which module can guarantee a rule and how the design makes that guarantee. Use to assess a new system design, an implementation plan, or an AI coding diff."
 ---
 
 # Reading code for design
 
-Help the reader form a design judgment from code they can inspect. Start with one behavior they recognize, follow it through the existing implementation, and use what you find to explain the change.
-
-The reader may approve plans and merge diffs without having read the surrounding code. Aim to leave them able to judge two things themselves: how a requirement turns into a rule placed in the code, and how the part of the system around the change is organized.
+Start with one business rule that must hold. Find who can guarantee it, then show how the interface, types, and behavior support that decision. Leave the reader with a design judgment they can verify.
 
 Work in the conversation and in the user's language. Write a design document if the user asks for one. Treat implementation as a separate request.
 
@@ -15,49 +13,35 @@ Work in the conversation and in the user's language. Write a design document if 
 
 Do this work before writing the answer. Report only what the answer needs.
 
-1. State a concrete action or event, the starting data or state, and what someone can observe today. State the requested change to that case. If the feature is new, start with an existing behavior that supplies its entry point, data, or integration boundary.
-2. Turn the request into the rule or responsibility it adds, such as "reject a duplicate ID before any write" or "show only active items on this screen". The kind of rule decides where to look next.
-3. Find the real entry point. Follow the input to the code that makes the relevant decision, then to the result, write, or external effect. Distinguish what the code shows from what you observed by running it.
-4. Read past the edited lines. Find who decides whether an action is accepted, who performs the effect, and which callers rely on those rules. A rule about what appears on a screen may belong to the screen. A rule about which records may be written may need to cover every entry point that writes them.
-5. Trace a second path when it could change the decision. Pick a caller, failure, or input that exercises a meaningful difference. Confirm that seemingly shared paths reach the same decision or effect.
-6. For a meaningful boundary choice, compare the simplest plausible change with the proposed structure: which callers each covers, which code must change together, and what new dependency it adds. Keep an existing operation or a local function when it meets the need.
-7. When a diff exists, trace the same case through both versions and check the unchanged callers that the change relies on.
+1. State who acts, the starting data or state, and what the business expects to happen. Name the rule that must hold. Surface an unresolved business choice if the design depends on it.
+2. Trace the operation from its entry point through the decision to the result, write, or external effect. In an existing system, use the real entry point or the nearby code a new feature will integrate with. In a new system, follow the proposed operations and modules. Sketch the relevant responsibilities if the design is still open.
+3. Identify who can enforce the rule. Find which module controls the decision, the data, or the effect that matters to the case. Check which callers rely on the rule and who else can change the result. In an existing system, read past the edited lines to find those paths.
+4. Show how the design expresses the rule. Use the interface to identify what a caller can request and what result it can rely on. Use the type to identify which values and data shapes the code permits. For a shared type or operation, name what it means to all its callers. For a state change, name the current state value and the type that represents it. Trace what triggers the change, which next state is allowed, and what the caller gets on rejection. For a query or calculation, trace the data source and the rule that produces the result.
+5. Check whether the module can keep its promise. Trace another caller, an invalid transition, a failure, or a competing update if it could break the rule. For competing updates, see what happens if the state changes between the decision and the write or effect. When there is a real choice, explain which paths each design covers and what dependencies it adds. Prefer the simplest design that can enforce the rule.
+6. Trace the same case through the proposed design or both sides of the diff. Pick one observable check that could reveal a broken rule. Say whether each finding comes from reading code, running a check, or tracing a proposal.
 
-Stop when the evidence explains where the change belongs and what it could affect.
+Stop when the evidence supports one design judgment the reader can verify.
 
 ## Walk the reader through the code
 
-When the walkthrough visits several places, open with a one-line reading route. Use Markdown links separated by `→`. Give each link a short label that says what to look for and points to the relevant line or symbol. Add a second short route when another path changes the judgment.
+When the walkthrough visits several places, open with a one-line reading route. Use short labels separated by `→` that say what to look for. Link each existing stop to its source line or symbol. Name the proposed module or operation when there is no source yet. Add a second short route when another path changes the judgment.
 
-Introduce one concrete case and the decision it raises. Start the walkthrough at the first stop and explain the current behavior in reading order.
+Introduce one concrete case and the decision it raises. Start at the first stop and explain the current or proposed behavior in reading order.
 
-Use short paragraphs or a short sequence of steps. At each step, name the function or condition to read, explain what it does with the example, and show why it leads to the next step. Put the source link next to the explanation. Bring in an unchanged caller when it changes the judgment. Explain terms through what the code does.
+Keep related sentences in the same paragraph and let the viewer wrap the text. At each stop, show what happens to the case and why it leads to the next stop. Put the source link next to the explanation when code exists. Explain terms through the decisions they help the reader make.
 
-Once the reader has the evidence, explain how it supports the design or review judgment. Follow the same example through the proposed change so the reader can see the effect. Give one concrete check in the diff or one observable case to run. Say which checks you ran and what they showed. Mention an assumption or search limit where it affects the judgment.
+Once the reader has the evidence, explain who should guarantee the rule and what lets them keep that promise. Show what changes for the same case. Give one place to inspect in the diff or one scenario to run, with the result to expect. Mention an assumption or search limit where it affects the judgment.
 
 Use prose by default. Let the case determine the length and headings. Include a diagram or quote code when the user asks for it.
 
-## Practice mode
-
-Use practice mode only when the user asks for it, for example "practice mode" or "let me guess first". Otherwise give the answer without questions.
-
-Skip trivial edits such as copy or formatting changes. Walk the reader through the current code and give the relevant source links. Pause before the design or review judgment. Ask one short question they can answer from the code, then wait.
-
-- Before approving a plan: "Where do you think this rule should go?"
-- Before merging a diff: "Besides the code you changed, what else could this affect?"
-
-After the reader answers, continue the walkthrough from that point. Explain which code supports their answer or leads to a different judgment. If the reader says "skip", continue directly.
-
 ## Example
 
-A customer application creates records through a form and a bulk importer. A plan adds a duplicate ID check to the form. The file names and line numbers are illustrative.
+An order system records shipping and cancellation as changes to order status. The business allows either action only while the order awaits shipment. The plan adds a status check to `cancelOrder()` before it saves. The file names and line numbers are illustrative.
 
-> **Reading route** Read the form handler (`form.ts:42`) → Check the bulk importer (`import.ts:88`) → Find the shared write (`customer.ts:15`)
+> **Reading route** Read the order states (`order.ts:12`) → Follow cancellation (`orders.ts:61`) → Follow shipment (`orders.ts:95`) → Check the status write (`order-store.ts:34`)
 >
-> Suppose customer ID `42` already exists. Start at the form's submit handler. It passes the new record to `saveCustomer()`. Next, read the import loop to see how a row gets saved.
+> Start with an `Order` whose `status` is `AwaitingShipment`. The type `OrderStatus` permits that value, as well as `Shipped` and `Cancelled`. The two operations try to change the status of the same order to `Shipped` or `Cancelled`.
 >
-> The importer calls `saveCustomer()` for each row. A row with ID `42` can reach that call even if the form rejects the same ID. Follow `saveCustomer()` to the write that both paths use.
+> Both operations can read `AwaitingShipment` before either one saves. If `shipOrder()` writes `Shipped` first, `cancelOrder()` can still write `Cancelled` based on its earlier read. The plan checks the status before calling a write that accepts any status.
 >
-> Enforce uniqueness at that shared write so both paths obey the rule. To check the implementation, import a row with ID `42`. The row should be rejected and the existing record should remain intact.
-
-In practice mode, pause after the reader has followed both callers. Ask where the duplicate ID rule would cover both paths.
+> Have the order module make each change in a single write that succeeds only while the stored status is `AwaitingShipment`. The first write succeeds and the other operation returns a conflict. To check the design, run both operations against the same order. Expect exactly one success and a stored status that matches it.

@@ -27,7 +27,7 @@ Start here when requirements are unclear or assumptions are hidden.
 Design interfaces and ownership before writing code.
 
 - **shape** - Design code structure before implementation: responsibilities, data, contracts, flows, and boundaries, written as one design doc. Delegates state exploration to a subagent when lifecycle paths need investigation.
-- **reading-code-for-design** - Follow a concrete case through existing code to judge where a change belongs and what to check in the diff. Say "practice mode" to guess first and compare with the code.
+- **reading-code-for-design** - Follow a business case through a new design or existing code. Judge who can guarantee the rule and how the design makes that guarantee.
 - **discovering-state-machines** - Trace the lifecycle rules behind a behavior in existing code and return cited findings. Runs as shape's exploration subagent or on its own.
 - **wayfinder** - Plan large work as a shared map of decision tickets in `docs/wayfinder/`. Resolve one at a time until the path is clear.
 
@@ -83,7 +83,7 @@ Skills are invoked with `/<skill-name>` in your AI assistant:
 ```
 
 ```
-/reading-code-for-design We need a new save rule. Which callers write the record, and where should the rule go?
+/reading-code-for-design Can shipping and cancellation both succeed for the same order? Show me which module can enforce the rule.
 ```
 
 ```
