@@ -1,70 +1,116 @@
 ---
 name: design-walkthrough
-description: "Traces a business case from the trigger to the result and judges whether the types, contracts, and module boundaries fit. Use to understand a workflow in existing code or assess a proposed design, implementation plan, or AI coding diff."
+description: "Traces one business case through existing code, a design proposal, or an AI coding diff using compact text flow diagrams to judge types, contracts, and module boundaries. Use to understand business architecture, review AI-generated code, or build architectural decision judgment."
 ---
 
 # Design walkthrough
 
-Follow one business case from what starts it to what happens as a result. Use the case to explain one design decision the reader can verify.
+Trace one business case from trigger to result to judge one core design decision the reader can verify.
 
-Work in the conversation and in the user's language. Write a design document if the user asks for one. Treat implementation as a separate request.
+Work in the conversation and in the user's language. Give a complete, non-blocking walkthrough by default. Use **guided mode** only when the user asks to work through it together, be quizzed, or hold the answer. Write a design document only when asked. Treat implementation as a separate request.
 
 ## Investigate
 
-Do this work before writing the answer. Report only what the answer needs.
+Complete this investigation before writing the answer. Report only what supports the judgment.
 
-1. Pick one case. State who acts, what starts the case, and what should happen. For a request to change something, say what business fact would show that it succeeded. Name the rule that decides the outcome. If a business term changes the outcome, find what fact or event makes it true.
-2. Choose where to start. With a requirement or proposal, start in business terms and follow any existing code it must integrate with. Name proposed steps where the code is still open. With existing code or a diff, start at a real entry point or event. Reconstruct the case from callers, tests, and effects. Say which rules the requirement states and which you infer from current behavior. If a missing business decision could change the design, say what depends on it and make that part of the judgment conditional.
-3. Trace the case through the decision to the result, write, or external effect. Find who makes the decision and who controls the data or effect that makes it real. Where the case crosses a boundary, identify the fact or contract that the next module relies on. Read past edited lines for callers or writers that may affect the rule.
-4. Read the interface for what an operation needs and what it promises on success or rejection. Show where input is checked and what the next step can rely on after that check. Read the types for the data or state they permit. For state changes, trace what changes together and what follow-up work starts. For a query or calculation, trace the source and the rule that produces the result. Include the detail that explains the design choice.
-5. When a type, shared operation, or module boundary is in question, choose a nearby case that differs in one business fact. Use a real case when available and label a hypothetical case as such. Trace both cases through the proposed design and the simplest plausible alternative. Show which data or actions differ, which rules the cases share, and which parts of the design would change together. Name the business difference that justifies the design choice.
-6. Check where the guarantee holds and which paths can bypass it. For a type, show what a typed caller can construct or call. For a runtime check, trace which callers reach it. For competing updates, check what happens if the state changes before the write. When a consumer acts on a success event, trace when the fact becomes true and when it is reported. For follow-up work, check what a failure after the state change would leave behind when that affects the result. Focus on the failure that could change the judgment.
-7. Trace the same case through the proposed design or both sides of the diff. Pick one observable check that could reveal a broken rule. Say whether each finding comes from reading code, running a check, or tracing a proposal.
+1. **Map the context and pick one case.** Identify the lifecycle states and the modules the case crosses. State who acts, what starts the case, and what business fact shows success. Name the rule that decides the outcome.
+2. **Choose the entry point and label evidence.** For a proposal, start in business terms and trace into the existing code it joins. For existing code or an AI coding diff, start at a real entry point. Read callers, writers, and effects past the edited lines. Separate stated requirements, behavior observed in code, and open business decisions.
+3. **Trace ownership and boundaries.** Find who decides the outcome and who controls the data or external effect. Check whether business decisions stay separate from I/O, such as database writes or API calls. Where the case crosses a module boundary, check whether the downstream module relies on an explicit business fact or couples to an upstream internal model.
+4. **Check guarantees, bypass paths, and AI diff compromises.** Inspect what enforces the rule: types, runtime checks, conditional writes, or async recovery. Check paths that can bypass it: competing writes, repeated calls, side effects before state is saved, or failures after state changes. On an AI coding diff, also check for rules leaked into outer entry layers (controllers or UI) and optional fields or boolean flags that allow illegal states.
+5. **Compare against the simplest plausible alternative.** Pick one nearby case that differs in one business fact. Use a real case when available; label a hypothetical case as such. Trace both cases through the proposed design and the simplest alternative. Identify what changes together, what business change would flip the decision, and whether the choice is low-reversibility (hard to change after shipping, such as persisted state, write order, or public contracts) or high-reversibility (local internal refactor).
+6. **Pick one observable check.** Choose one test scenario, type check, or diff inspection that exposes a broken rule, along with its expected outcome.
 
-Stop when the evidence supports one design judgment the reader can verify.
+Stop once the evidence supports one clear, verifiable design judgment. Keep any secondary flaw as a one-line side note instead of turning the walkthrough into a multi-bug checklist.
 
-## Walk the reader through the code
+## Present the walkthrough
 
-When the walkthrough visits several places, open with a one-line reading route. Use short labels separated by `→` that say what to look for. Link each existing stop to its source line or symbol. Name the proposed module or operation when there is no source yet. Add a second short route when another path changes the judgment.
+Use compact `text` diagrams by default so the reader sees the flow without simulating it mentally. Let prose explain only what the diagram cannot show: ownership, trade-offs, flip conditions, and business premises. Use the project's business terms and explain design terms through the decisions they support.
 
-Introduce one concrete case in business terms and name the decision it raises. Start at the first stop and connect each important business fact to the current or proposed behavior that establishes it.
+Use Mermaid only when the user asks for it or requests a standalone document. When writing Mermaid:
 
-Keep related sentences in the same paragraph and let the viewer wrap the text. At each stop, explain what the case establishes and what the next step can rely on. Put the source link next to the explanation when code exists. Explain terms through the decisions they help the reader make.
+- Use `flowchart LR` or `stateDiagram-v2` for lifecycles and boundaries, and `sequenceDiagram` for call order and competing paths.
+- Keep each diagram to 4-7 nodes or participants so it stays scannable.
+- Quote node labels that contain spaces, parentheses, brackets, or operators, such as `paid["paid (awaiting shipment)"]`. Avoid HTML tags and avoid colons in `participant` aliases.
 
-Once the reader has the evidence, explain who should guarantee the rule and which parts of the design make that possible. If you compared two nearby cases, explain what business difference made the choice worthwhile. Show what changes for the same case. Give one place to inspect in the diff or one scenario to run, with the result to expect. Mention an assumption or search limit where it affects the judgment.
+Follow these five stops in order:
 
-Use the project's business terms. Explain a design term when it helps the reader follow the case. Use prose by default. Let the case determine the length and headings. Include a diagram or quote code when the user asks for it.
+### 1. Global coordinate map and core decision
 
-## Examples
+Open with a 3-to-5 line `text` map showing the business lifecycle and module boundaries around the case. Then state the single design decision this walkthrough examines. Avoid dumping the whole repository or jumping straight into line-level details.
 
-### Following a request to a business result
+Example:
 
-A customer submits an order. Order Intake checks whether each product is sellable during validation. The business treats the order as accepted once the save succeeds. Fulfillment starts work after learning that the order was accepted. The file names and line numbers are illustrative.
+```text
+Lifecycle: created -> paid -> shipped
+                           -> cancelled -> refund
 
-> **Reading route** Read the request (`orders-api.ts:18`) → Follow the product check (`place-order.ts:37`) → Find the acceptance step (`place-order.ts:64`) → Follow fulfillment (`fulfillment.ts:21`)
->
-> The submitted form asks Order Intake to accept the order. Product Catalog supplies the sellable status and Order Intake makes the decision. The check returns a `ValidatedOrder` when the products pass. The save step can now rely on that check. After the order is saved, Order Intake publishes `OrderPlaced`. Fulfillment uses the order ID and lines from that event to start its work.
->
-> Now make one product unavailable. The same check returns `ProductUnavailable`, which the interface reports to the caller. The order never reaches the save or publish step. This is why the interface needs a rejection result and Fulfillment depends on acceptance. To check the design, submit that form and expect a rejection, no new order, and no `OrderPlaced` event for it.
+Boundaries:
+  orders-controller (HTTP) -> order-service (owns status rule) -> paymentClient (refund)
+  shipping-service  (ship) -> order-service
+```
 
-### Choosing how to represent a state
+### 2. Current flow, bypass points, and reusable lens
 
-An order system must show a tracking number once an order is shipped. The plan adds an optional `trackingNumber` field to `Order`. The file names and line numbers are illustrative.
+Draw how the current code or AI diff runs in a compact `text` diagram. Put `file:line` anchors and failure annotations directly on the steps. When another path competes with it, draw both paths in the same block. End this section with one short line naming the reusable check questions the reader can apply next time.
 
-> **Reading route** Read the order shape (`order.ts:12`) → Follow shipment confirmation (`shipping.ts:40`) → Find the tracking view (`tracking.ts:18`)
->
-> Follow the same order before and after shipment confirmation. Before confirmation, `AwaitingShipment` and an absent tracking number are valid together. After confirmation, `Shipped` promises that tracking is available. A type with a status field and an optional number also permits `Shipped` with a missing number. Callers that need the number must rely on a separate guarantee or handle its absence.
->
-> When callers repeatedly need that promise, give `Order` separate `AwaitingShipmentOrder` and `ShippedOrder` cases. Let `confirmShipment()` accept an awaiting order and a validated tracking number, then return a `ShippedOrder`. A tracking view that accepts that case can use the number directly. When states only affect the displayed label, a status field is enough. To check the proposed type, try constructing a `ShippedOrder` without the number. Expect a type error.
+Example:
 
-### Enforcing a transition under competing updates
+```text
+Current AI diff (initial state: paid)
 
-An order system records shipping and cancellation as changes to order status. The business allows either action only while the order awaits shipment. The plan adds a status check to `cancelOrder()` before it saves. The file names and line numbers are illustrative.
+[Customer cancel] orders-controller.ts:24
+  |- 1. read order (paid)
+  |- 2. check status !== 'shipped'    <- rule leaked to controller; repeat cancel passes too
+  |- 3. paymentClient.refund()        <- side effect before save; failed save refunds without cancelling
+  `- 4. orderRepo.save(cancelled)     <- unconditional overwrite
 
-> **Reading route** Read the order states (`order.ts:12`) → Follow cancellation (`orders.ts:61`) → Follow shipment (`orders.ts:95`) → Check the status write (`order-store.ts:34`)
->
-> Start with an `Order` whose `status` is `AwaitingShipment`. The type `OrderStatus` permits that value, as well as `Shipped` and `Cancelled`. The two operations try to change the status of the same order to `Shipped` or `Cancelled`.
->
-> Both operations can read `AwaitingShipment` before either one saves. If `shipOrder()` writes `Shipped` first, `cancelOrder()` can still write `Cancelled` based on its earlier read. The plan checks the status before calling a write that accepts any status.
->
-> Have the order module make each change in a single write that succeeds only while the stored status is `AwaitingShipment`. The first write succeeds and the other operation returns a conflict. To check the design, run both operations against the same order. Expect exactly one success and a stored status that matches it.
+Concurrent path:
+[Warehouse ship] shipping-service.ts:44
+  |- 1. read order (paid)             <- same stale snapshot
+  `- 2. orderRepo.save(shipped)       <- overwritten by step 4 above -> shipped AND refunded
+```
+
+> Reusable check: Ask whether rule checks leaked into an outer entry layer and whether external side effects run before state is saved.
+
+### 3. Guided mode pause (only when requested)
+
+In default mode, skip this step and continue without pausing so you do not break the reader's flow. In guided mode, stop after step 2, ask one focused decision question, and reveal steps 4 and 5 after the user answers.
+
+Example (guided mode only):
+
+> To stop both concurrent overwrites and duplicate refunds, which module should own the status check, and in what order should the database save and refund run?
+
+### 4. Recommended change, comparison, and decision scale
+
+Draw the changed flow in a second `text` diagram using the same labels so the difference is immediate. When a type or contract shape is part of the decision, add a 2-to-4 line code contrast instead of describing fields in prose.
+
+Example type contrast:
+
+```ts
+// Flat optional fields allow illegal states (status: 'shipped' with refundStatus: 'done')
+type Order = { status: 'paid' | 'shipped' | 'cancelled'; cancelledAt?: Date; refundStatus?: 'pending' | 'done' }
+
+// Split states limit refund fields to cancelled orders only
+type Order = PaidOrder | ShippedOrder | (CancelledOrder & { cancelledAt: Date; refundStatus: 'pending' | 'done' })
+```
+
+Then state four short points:
+
+- **Choice over the simplest alternative**: why the chosen design fits the nearby case better, or why the simpler design is enough for now.
+- **Flip condition**: what concrete business change would reverse this judgment.
+- **Reversibility**: which part is low-reversibility (fix now) and which part is high-reversibility (safe to defer).
+- **Business premise (non-blocking)**: when an open business decision affects implementation, state each branch and its resulting design so the user can decide without another round.
+
+Example:
+
+> - **Flip condition**: Split `Order` into separate state types once multiple callers repeat `if (order.status === 'cancelled' && order.refundStatus)`.
+> - **Reversibility**: Write order and conditional updates are low-reversibility (fix before shipping); splitting `Order` is high-reversibility (defer for now).
+> - **Business premise**: If refund timeout after cancellation allows async retry, enqueue an outbox job after the save; if the business requires synchronous failure, call refund synchronously and route failures to compensation.
+
+### 5. Verification and invariant takeaway
+
+Close with three brief items:
+
+- **Observable check**: one concrete test, type check, or diff inspection with the expected result. State whether each finding came from reading code, running a check, or tracing a proposal, and note any search limit that affects the judgment.
+- **Architectural invariant** (1-2 lines): the business rule, its owning module, and the mechanism that enforces it.
+- **Side note** (optional, 1 line): any secondary risk spotted during tracing that is intentionally deferred.

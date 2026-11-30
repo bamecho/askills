@@ -1,144 +1,68 @@
 ---
 name: shape
-description: "Turns agreed requirements into a code design before implementation: the workflow, the business rules, who guarantees each rule, the types, and the contracts. Use before AI coding when a change adds or alters state, rules, data shapes, interfaces, or module boundaries. Skip routine edits whose structure is settled."
+description: "Turns agreed requirements into a concise, human-readable code blueprint before AI implementation: lifecycle and boundary diagrams, rules with owners and guarantees, tricky concurrency or failure flows, types, contracts, key trade-offs, and a verification checklist. Use before AI coding when a change adds or alters state, rules, data shapes, interfaces, or module boundaries. Skip routine edits whose structure is settled."
 ---
 
 # Shape: Design code before implementation
 
-Turn agreed behavior into a design that an implementer can follow without inventing structure. The design answers one question for every business rule: who guarantees it, and with what. Types, contracts, and module boundaries follow from those answers.
+Turn agreed requirements into a concise blueprint that a human understands in one pass and an AI implementer can build without inventing structure. Answer one question for every business rule: who guarantees it, and with what.
 
-Write one design document in `docs/design/NN-slug.md`, in the user's language. Use the next unused number, or update the existing document for the same change. Stop after the document. Do not implement it or create tickets.
+Work in the user's language. Stop after the design; do not implement it or create tickets.
+
+## Output and interaction modes
+
+Choose the output format by change size:
+
+- **In-conversation blueprint (default for small-to-medium changes)**: for a localized change touching one module or one to two rules, write the blueprint directly in the conversation unless the user asks for a file.
+- **Design document (`docs/design/NN-slug.md`)**: for multi-module changes, persisted schema or public contract changes, shared review, or when asked for a document, write or update `docs/design/NN-slug.md` using the next unused number.
+
+Choose the interaction mode:
+
+- **Default (non-blocking)**: finish the full blueprint in one turn.
+- **Co-design mode (opt-in)**: only when the user asks to decide the structure together or pause at trade-offs, stop after designing rules, boundaries, and open trade-offs (steps 1 to 4 below) and wait for the user's choices before writing the final blueprint.
 
 ## Scope
 
-Take the requirements and the chosen product solution as inputs. Do not reopen them. If a missing product decision would change the design, ask one focused question, mark the dependent parts provisional, and continue with the rest.
+Take agreed requirements and the chosen product solution as inputs. Do not reopen them. If a missing product decision would change the design, show how each branch changes the structure, mark the dependent parts **Provisional**, and finish the rest.
 
-If the structure is already settled, say so in a few sentences and skip the document. If the user still asks for one, describe the settled design without inventing alternatives.
+If the structure is already settled, say so in a few sentences and skip the blueprint. If the user still asks for one, describe the settled structure without inventing alternatives.
 
-## Method
+## Think through the design
 
-### 1. Write the workflow and the rules
+Complete these checks before writing the output. Do not dump your scratch work into the final document; report only what the reader and implementer need.
 
-For each behavior, write a workflow in business terms:
+1. **Identify behaviors, rules, and hard scenarios.** List what triggers each behavior, its inputs, success outcome, business rejections, and external side effects. Label each business rule (`R1`, `R2`, ...) as either a **transition rule** (limits allowed state changes) or an **invariant** (must hold at all times). Identify the hard scenarios that can break those rules: competing updates, repeated requests, or a side effect failing after a state change. Name concepts with the business's words; if one word means two things to two groups, model two things.
+2. **Trace existing code and stored data (skip for new systems).** Start at the real entry point and trace validation, decisions, writes, and external effects. Find where each rule is enforced today and which writers can bypass it. Before changing a public contract, find its callers and record search limits. Check whether existing persisted rows can already violate the new rule or type, and decide how migration or boundary loading handles them. If lifecycle writers are spread across files, delegate exploration to a subagent reading the sibling skill `discovering-state-machines/SKILL.md` (resolved relative to this file) and use its cited findings. Cite existing code as `path:line` or `path:symbol`, and mark new modules **proposed**.
+3. **Model valid states and boundaries.** Make illegal state combinations hard to construct: keep each state carrying only the data legal in that state, separate untrusted input from validated values, and separate source facts from derived values. Split a lifecycle stage into its own top-level type only when callers repeatedly rely on that stage's guarantee; otherwise a discriminated state field is enough. Wrap a primitive only when a rule applies to it or two values are easy to confuse, such as two ids.
+4. **Assign every rule an owner, a mechanism, and boundaries.** Choose the right guarantee layer for each failure mode:
+   - **Type**: stops code in the same program from building an illegal value; data from input or storage still needs boundary parsing.
+   - **Check in the owning module**: covers callers through the owner; does not stop direct storage writes.
+   - **Storage constraint, transaction, or conditional write**: stops competing updates from racing; does not roll back external side effects.
+   - **Retry, outbox, or compensation**: recovers side effects that fail after the state changed; needs an owner that retries or flags failures.
+   Group data protected by one rule under one owner and one write boundary. Other modules hold ids or explicit event facts, not copies of the owner's internal model. Separate a module only when it changes for a different reason, not once per step.
+5. **Design idiomatic contracts and verify scenarios mentally.** Write each caller-facing signature in the target codebase's error-handling convention (such as an existing `Result` type, Go `(value, error)`, or Python union/domain exceptions) so business rejections are explicit while unexpected infrastructure failures stay exceptions. Pass external dependencies explicitly. Check one caller sketch: if the caller must repeat owner checks or call private steps in order, pull that logic behind the boundary. Walk every hard scenario through the design; if any step needs a missing field, owner, or rule, fix the design before writing.
 
-```text
-Workflow: Cancel order
-  triggered by:  customer requests cancellation
-  input:         order id, customer id
-  success:       OrderCancelled, refund requested
-  rejections:    order already shipped; order not found
-  side effects:  refund through the payment provider; email to customer
-```
+## Write the blueprint for one-pass reading
 
-Then list the rules the workflow must keep. Name each rule with a short label, such as `R1`, so later sections can refer to it. Rules come in two kinds:
+Write for a human reader first, not as a verbose agent handoff dump. Follow three compression rules:
 
-- A **transition rule** limits which changes are allowed. Example: an order cannot be cancelled after it ships.
-- An **invariant** must hold at every moment, whatever operation ran last. Example: an order total equals the sum of its lines.
+- **Say each fact once.** Combine each rule's business meaning, owner, and enforcement mechanism in one place instead of splitting them across separate sections.
+- **Cut filler and obvious paths.** Drop empty sections (never write `Existing code: None`). Omit AND/OR pseudocode when the target language's types already show the variants clearly. Do not narrate straightforward happy or rejection paths that the diagram and contracts already make obvious.
+- **Use compact `text` diagrams by default.** Let diagrams show states, module roles, and concurrency or failure order; let prose explain only what diagrams and code cannot show. Use Mermaid only when asked or writing a visual document (`flowchart LR` or `stateDiagram-v2` for lifecycles and boundaries; `sequenceDiagram` for call order and races; 4-7 nodes; quote labels with spaces, parentheses, brackets, or operators; no HTML tags; no colons in `participant` aliases).
 
-Write three to five concrete scenarios, including at least one "what if": two actions at the same time, a repeated request, or a side effect that fails after the state changed. These scenarios drive step 6.
+Order the output in six linear sections so the reader understands the system before judging trade-offs (see [design-doc-template.md](references/design-doc-template.md) and [worked-example.md](references/worked-example.md)):
 
-Name things with the business's words. When a noun appears, ask whether it is a fact, a stage of a lifecycle, or a request. If one word means two things to two groups of users, model two things.
+1. **Overview and boundaries**: status (`Ready for implementation` or `Provisional`), a one-sentence summary, a 4-to-7 stop `text` map of states and module roles, out-of-scope items, and—only when existing code exists—2 to 4 bullets on touched code, bypass paths, and legacy data compatibility.
+2. **Rules and guarantees**: one concise bullet per rule (`R1`, `R2`, ...) stating the business rule, its owning module, the enforcement mechanism, and why no path can bypass it.
+3. **Tricky flows**: compact `text` diagrams only for competing updates, repeated requests, or post-commit side-effect failures where call order matters.
+4. **Data shapes and contracts**: target-language types (with short inline comments on boundary parsing and derived values), operation signatures, injected dependencies, and one short caller sketch.
+5. **Key architectural trade-offs**: only genuinely open choices, read after the reader understands the system. State choice, cost, reversibility (low or high), flip condition, and any non-blocking open business premise branches.
+6. **Verification checklist**: one concrete automated test, type check, or migration check per rule (`R1..Rn`) that proves the implementation works.
 
-### 2. Trace the code the change touches
+Mark the blueprint **Ready for implementation** only when every behavior maps to an owner and contract, every rule has an enforcement point and verification check, tricky scenarios walk through with no gaps, and no open decision changes ownership, contracts, stored data, or compatibility. Otherwise mark it **Provisional** and name the open decision, affected parts, and what settles it.
 
-Skip this step for a new system with no code to integrate.
-
-Start from the entry point that the behavior uses. Follow it through validation, the decision, the write, and any external effect. For each rule, find where the current code enforces it, and look for writers that reach the same data without passing that point. Before you change a public contract, find its callers. Record search limits, because finding no references does not prove there are no consumers.
-
-If the change depends on lifecycle rules whose writers are unknown or spread across files, delegate the trace. Tell a subagent to read the sibling skill `discovering-state-machines/SKILL.md`, resolved relative to this file, and send it the behavior, the rules, known entry points, and your questions. Use its cited findings as evidence. If you cannot delegate, trace only what the rules need, and tell the user.
-
-Cite existing code as `path:line` or `path:symbol`. Mark new modules and paths as **proposed**. Never invent existing code. If the code disagrees with an agreed requirement, record the conflict instead of changing the requirement.
-
-### 3. Model the facts and states
-
-Write the data with AND and OR before you write code types:
-
-```text
-Order = OrderId AND CustomerId AND list of OrderLine AND Total
-OrderState = AwaitingShipment OR Shipped (with TrackingNumber) OR Cancelled (with CancelledAt)
-```
-
-- Make each OR case carry only the data that is legal in that case, so a `Shipped` order without a tracking number cannot be built.
-- Separate untrusted input from validated values. Name the boundary where input becomes a validated value and the error it returns.
-- Separate source facts from derived values. A total that is computed from lines does not need to be a second writable field. If it is stored, say what keeps it equal to the lines.
-- Split a lifecycle stage into its own type only when callers repeatedly need what that stage promises. If a state only changes a label, a status field is enough.
-- Wrap a primitive in its own type only when a rule applies to it or two values are easy to confuse, such as two ids.
-
-For a lifecycle, also write each transition: the state it accepts, the input it needs, and the state it produces. Name the rejection for every other state.
-
-```text
-ship:   AwaitingShipment AND TrackingNumber -> Shipped
-cancel: AwaitingShipment -> Cancelled
-ship or cancel in any other state -> AlreadyShipped or AlreadyCancelled
-```
-
-When a stage has its own type, write its transition as a pure function that accepts only that stage, such as `ship(order: AwaitingShipmentOrder, tn: TrackingNumber): ShippedOrder`. The public operation in step 5 loads the data, checks it into a state type, rejects the other states, calls the transition, and saves the result. Step 4 decides how that save stays correct when another update races it.
-
-Write the types in the project's language and follow its conventions.
-
-### 4. Give every rule a guarantee
-
-For each rule, choose its owner and its mechanism. Each mechanism stops different failures:
-
-- A **type** stops code in the same program from building an illegal value or making an illegal call. Data loaded from storage or input does not carry that guarantee, so it needs a check when it enters.
-- A **check in the owning module** covers every caller that goes through the owner. It does not stop code that writes the data directly.
-- A **storage constraint, transaction, or conditional write** stops two updates from racing each other. It does not cover effects outside that store, such as an email or a payment.
-- A **retry, outbox, or compensation** handles a side effect that fails after the state changed. It needs an owner who notices the failure.
-
-Then derive the boundaries:
-
-- Data that one rule keeps consistent belongs to one owner, and one write or transaction changes it. In domain-driven design this is an aggregate.
-- Other modules hold ids, not copies, and change the data only by calling the owner.
-- Separate a responsibility only when it changes for a different reason, such as an external format or a payment provider. A sequence of steps does not need a module per step.
-- Reuse an existing module when its inputs, effects, and guarantees match. A matching name is not enough.
-
-Record the result as one short paragraph per rule. Say who owns the rule, which mechanism keeps it, the exact place that enforces it, and why no other path can skip that place. If you cannot name the enforcing place, the design does not yet keep that rule.
-
-When two placements are both plausible, compare them with one scenario. Say what each one makes callers responsible for and what it costs, then choose.
-
-### 5. Write the contracts as signatures
-
-For each operation that a caller uses, write its signature before its body:
-
-```typescript
-type CancelOrder = (cmd: CancelOrderCommand) =>
-  Promise<Result<OrderCancelled, AlreadyShipped | OrderNotFound | Conflict>>;
-```
-
-- The input is a command. The success value is what happened. The error type lists the business rejections that the caller must handle.
-- Let unexpected failures, such as a lost database connection, stay exceptions unless the business reacts to them.
-- Pass external dependencies, such as a payment client, in the signature or the constructor, so the reader sees them.
-- Show one caller that gets the inputs, calls the operation, and handles each result. If the caller must repeat the owner's checks or call private steps in order, move that work behind the boundary.
-
-### 6. Walk the scenarios
-
-Walk each scenario from step 1 through the design. At each step, name the module, the operation, the data before and after, and the rule that holds. Cover:
-
-- the normal path;
-- an invalid input or a rejected transition;
-- two actions on the same data at the same time;
-- a side effect that fails after the state changed;
-- an existing caller that must stay unaffected, if code exists.
-
-A walkthrough that needs a module, field, or decision that the design does not have is a gap. Fix the design and walk the scenario again.
-
-### 7. Write the document
-
-Use [design-doc-template.md](references/design-doc-template.md). Read [worked-example.md](references/worked-example.md) for a complete design at the expected level of detail. Its names and paths are illustrative.
-
-Write in prose, and follow one case through the design so the reader sees why each part exists. Do not use tables. Use code blocks for workflows, data, types, and signatures. Keep a small design short. Use one name per concept in every section. Explain each consequential choice once as constraint → choice → cost.
-
-Mark the document **Ready for implementation** only when all of these are true:
-
-- every behavior maps to an entry point, an owner, a contract, and an outcome;
-- every rule has an owner, a mechanism, and an enforcement point, and its bypass paths are checked;
-- every scenario walks through without a missing part;
-- no open question could change ownership, a contract, stored data, or compatibility.
-
-Otherwise mark it **Provisional**, and name the open decision, the parts it affects, and what would settle it.
-
-If the user wants an HTML page, render the document with the `answer-me-with-html` skill.
+After AI implements the blueprint, the user can run `design-walkthrough` on the resulting diff to verify that code matches these rules and boundaries. If the user wants an HTML page, render the blueprint with `answer-me-with-html`.
 
 ## Revising a design
 
-Correct facts from code evidence. When a constraint changes, update every affected rule, type, contract, and scenario together. A wording change does not need another code trace.
+Correct facts from code evidence. When a constraint changes, update every affected diagram, rule, type, contract, trade-off, and verification check together. A wording change does not need another code trace.

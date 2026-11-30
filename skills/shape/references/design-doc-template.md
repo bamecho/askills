@@ -1,56 +1,66 @@
-# Design document template
+# Design blueprint template
 
-Replace each prompt with prose. Do not use tables. Merge short sections and drop sections that do not apply. Keep the rule guarantees, the contracts, and the walkthrough in every design.
+Write for one-pass human understanding, not as a repetitive agent handoff spec. State each fact once, drop empty sections, and omit obvious happy or rejection paths that the diagram and contracts already show. Use the same 6-section flow for both in-conversation blueprints and `docs/design/NN-slug.md` files.
 
-```markdown
+````markdown
 # [Change name]
 
-Status: Ready for implementation | Provisional
-Inputs: [links to requirements or the conversation decision]
+Status: Ready for implementation | Provisional (if provisional: name the open decision, affected parts, and what settles it)
+Summary: [One sentence stating the chosen structure and its main reason.]
 
-[One or two sentences: the chosen structure and the main reason for it.]
+## 1. Overview and boundaries
 
-## 1. Workflows and rules
+```text
+Lifecycle: [state A] -> [state B]
+                     -> [state C] -> [external effect]
 
-[One workflow block per behavior: triggered by, input, success, rejections, side effects.]
-
-[The rules in business words, each with a label such as R1. Say which ones limit changes and which ones must hold at every moment.]
-
-Scenarios:
-- S1 [normal path]
-- S2 [rejection]
-- S3 [competing action or repeated request]
-- S4 [side effect fails after the state changed]
-
-Out of scope: [what this design does not cover]
-
-## 2. Existing code
-
-[Skip for a new system.] What the change touches, cited as `path:line`. Where each rule is enforced today, and the paths that bypass it. Callers that must stay unaffected. Search limits.
-
-## 3. Data and states
-
-[AND/OR description, then the types in the project's language. Say where untrusted input becomes a validated value, and which values are derived.]
-
-## 4. Rule guarantees and boundaries
-
-[One short paragraph per rule: who owns it, which mechanism keeps it, the exact place that enforces it, and why no other path skips that place.]
-
-[Modules: location (existing, changed, or proposed), responsibility, and allowed dependencies. Explain the grouping through the rules it protects.]
-
-## 5. Contracts
-
-[Signature per operation: command → success or business rejection. Dependencies. One caller sketch.]
-
-## 6. Walkthrough
-
-[Each scenario step by step: module, operation, data before and after, rule that holds.]
-
-## 7. Decisions
-
-[Each consequential choice: constraint → choice → cost accepted. Alternatives only for choices that were really open.]
-
-## 8. Readiness
-
-[Why the design is ready, or the open decision, the parts it affects, and what would settle it.]
+Modules:
+  [entry module]  ([role]) -> [owning module] ([what it owns and enforces])
+  [worker/other]  ([role]) -> [external system or event consumer]
 ```
+
+Out of scope: [what this change does not cover]
+
+[Include the next block ONLY when integrating with existing code; otherwise omit it completely.]
+Existing code and data compatibility:
+- Touched code: [`path:line` and current enforcement or bypass paths]
+- Legacy data and callers: [how existing stored rows or unaffected callers stay compatible; search limits]
+
+## 2. Rules and guarantees
+
+- **R1 [business rule]** -> owned by `[module]`, kept by **[mechanism]** at `[exact enforcement point]` ([why no other path can bypass it]).
+- **R2 [business rule]** -> ...
+
+## 3. Tricky flows
+
+[Draw compact `text` diagrams ONLY for competing updates, repeated requests, or post-commit side-effect failures where call order matters. Skip straightforward happy or rejection paths.]
+
+**[Scenario title — R#]**
+
+```text
+[Competing paths or retry sequence with outcomes annotated inline]
+```
+
+## 4. Data shapes and contracts
+
+```[lang]
+// Boundary notes: [where untrusted input is validated, which values are derived, and how dependencies are injected]
+[Target-language state types and caller-facing signatures using the codebase's error-handling convention]
+```
+
+Caller sketch:
+
+```[lang]
+[Short caller handling success and each business rejection without repeating owner checks]
+```
+
+## 5. Key architectural trade-offs
+
+- **[Choice over alternative] (low/high reversibility)**: [constraint and chosen design]; cost: [accepted trade-off]. **Flip condition**: [what concrete business change would make the alternative better].
+- **[Open business premise, if any (non-blocking)]**: if [option A] -> [design branch A]; if [option B] -> [design branch B].
+
+## 6. Verification checklist
+
+- **R1 ([aspect])**: [concrete test, type check, or migration check] -> expect [observable result].
+- **R2 ([aspect])**: ...
+````

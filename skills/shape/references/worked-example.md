@@ -1,99 +1,70 @@
 # Cancel an order before shipment
 
 Status: Ready for implementation
-Inputs: illustrative requirements. All paths and types are proposed and do not describe a real repository.
+Summary: `src/orders/` owns order state and enforces transitions with a conditional database write so cancellation and shipment cannot both succeed; refunds run after commit through a transactional outbox.
 
-The `orders` module owns order state and changes it with a conditional write, so cancellation and shipment cannot both succeed. The refund runs after the commit through an outbox, because a database transaction cannot undo a payment.
+*(All file paths and types below are illustrative.)*
 
-## 1. Workflows and rules
+## 1. Overview and boundaries
 
 ```text
-Workflow: Cancel order
-  triggered by:  customer requests cancellation
-  input:         order id, customer id
-  success:       OrderCancelled
-  rejections:    not the order's customer; order already shipped; order already cancelled; order not found
-  side effects:  refund of the paid amount; confirmation email
+Lifecycle: AwaitingShipment -> Shipped (with TrackingNumber)
+                            -> Cancelled (with CancelledAt) -> Outbox: RefundRequested -> PaymentProvider
 
-Workflow: Ship order
-  triggered by:  warehouse confirms shipment
-  input:         order id, tracking number
-  success:       OrderShipped
-  rejections:    order already cancelled; order not found
+Modules (all proposed):
+  src/http/    parse requests and validate input -> calls src/orders/
+  src/orders/  sole writer of order rows (owns Order, cancelOrder, shipOrder, OrderStore)
+  src/refunds/ polls RefundRequested outbox -> calls PaymentProvider (does not touch Order table)
 ```
-
-Two rules limit which changes are allowed. R1: an order can be cancelled or shipped only while it awaits shipment. R2: only the customer who placed the order can cancel it.
-
-Two rules must hold at every moment. R3: a shipped order has a tracking number. R4: every cancelled order that was paid is refunded exactly once.
-
-Scenarios:
-- S1 The customer cancels an order that awaits shipment.
-- S2 The customer cancels an order that already shipped.
-- S3 Cancellation and shipment arrive for the same order at the same time.
-- S4 The payment provider times out during the refund.
 
 Out of scope: partial cancellation of single lines, refunds after delivery.
 
-## 2. Existing code
+## 2. Rules and guarantees
 
-None. This example designs new code.
+- **R1 An order can be cancelled or shipped only while awaiting shipment** -> owned by `src/orders/`, kept by a **conditional write** in `OrderStore.transition()` (`WHERE state = 'AwaitingShipment'`); no other module imports `OrderStore`, so no write can bypass it.
+- **R2 Only the customer who placed the order can cancel it** -> owned by `src/orders/`, kept by an **owner check** inside `cancelOrder()` comparing `cmd.customerId` against `order.customerId` (no admin cancel entry exists).
+- **R3 A shipped order always has a tracking number** -> owned by `src/orders/`, kept by the **`Shipped` state type** at compile time and by boundary parsing in `OrderStore.load()` when reading database rows.
+- **R4 Every paid cancelled order is refunded at most once and eventually settles** -> owned by `src/orders/` and `src/refunds/`, kept by a **transactional outbox** (`Cancelled` + `RefundRequested` written in one transaction) and `orderId` as the payment provider's **idempotency key**.
 
-## 3. Data and states
+## 3. Tricky flows
+
+**Competing cancellation and shipment (R1)**
 
 ```text
-Order = OrderId AND CustomerId AND list of OrderLine AND PaidAmount AND OrderState
-OrderState = AwaitingShipment
-          OR Shipped (with TrackingNumber, ShippedAt)
-          OR Cancelled (with CancelledAt)
+[shipOrder]   load(AwaitingShipment) -> UPDATE WHERE state='AwaitingShipment' SET 'Shipped'
+                                          `- 1 row matched -> returns OrderShipped
+
+[cancelOrder] load(AwaitingShipment) -> UPDATE WHERE state='AwaitingShipment' SET 'Cancelled'
+                                          `- 0 rows matched -> reload(Shipped) -> returns AlreadyShipped (no outbox row)
 ```
 
+**Payment provider timeout after cancellation (R4)**
+
+```text
+[orders]  TX commit: order='Cancelled' + outbox='RefundRequested(orderId)'
+[refunds] attempt 1 -> PaymentProvider(idempotencyKey=orderId) -> timeout (outbox stays pending)
+[refunds] attempt 2 -> PaymentProvider(idempotencyKey=orderId) -> 200 OK (same key prevents double refund)
+          `- after retry limit -> mark outbox 'NeedsManualReview'
+```
+
+## 4. Data shapes and contracts
+
 ```typescript
+// Boundaries: OrderId/CustomerId are branded strings; TrackingNumber.parse() runs in src/http/; total is derived from lines, not stored.
+// Dependencies are injected via createOrders(store: OrderStore, clock: Clock). Lost DB connections stay exceptions.
 type OrderState =
   | { kind: 'AwaitingShipment' }
   | { kind: 'Shipped'; trackingNumber: TrackingNumber; shippedAt: Date }
   | { kind: 'Cancelled'; cancelledAt: Date };
 
-type Order = {
-  id: OrderId;
-  customerId: CustomerId;
-  lines: readonly OrderLine[];
-  paidAmount: Money;
-  state: OrderState;
-};
-```
+type Order = { id: OrderId; customerId: CustomerId; lines: readonly OrderLine[]; paidAmount: Money; state: OrderState };
 
-`OrderId` and `CustomerId` are branded types because both are strings that are easy to swap. `TrackingNumber.parse()` validates warehouse input at the HTTP handler. The order total is computed from `lines` and is not stored.
-
-`Order` keeps one type with a state field. No caller needs a separate `AwaitingShipmentOrder` type, because every change goes through `orders` and is checked again against storage.
-
-## 4. Rule guarantees and boundaries
-
-R1 belongs to `orders`, and a conditional write keeps it. `OrderStore.transition()` updates the row only where the stored state is still `AwaitingShipment`. A check before the write would not be enough, because cancellation and shipment can both read `AwaitingShipment` first. No other module imports `OrderStore`, so no path writes order state without this condition.
-
-R2 belongs to `orders`, and an owner check keeps it. `cancelOrder()` compares the customer in the command with the customer on the order. Admin cancellation is out of scope, so no other entry point needs this check.
-
-R3 belongs to `orders`, and the type keeps it. The `Shipped` case requires a `trackingNumber`, so code cannot build a shipped order without one. Rows from the database do not carry that guarantee, so `OrderStore.load()` parses each row and fails when a shipped row has no number.
-
-R4 spans `orders` and `refunds`, and an outbox keeps it. `orders` writes a `RefundRequested` row in the same transaction as the `Cancelled` state, so a cancellation is never committed without its refund request. `refunds` sends the order id as the provider's idempotency key, so a retry cannot refund twice. Nothing else requests a refund.
-
-Modules, all proposed:
-- `src/orders/` owns `Order`, `cancelOrder()`, `shipOrder()`, and `OrderStore`. It is the only module that writes order rows.
-- `src/refunds/` reads the outbox and calls the payment provider. It depends on the event type from `orders`, not on `Order`.
-- `src/http/` parses requests and calls `orders`.
-
-R1 and R3 concern the same state, so one module owns both operations. Refunds are separate because they depend on an external provider and fail for different reasons.
-
-## 5. Contracts
-
-```typescript
 type CancelOrder = (cmd: { orderId: OrderId; customerId: CustomerId }) =>
   Promise<Result<OrderCancelled, NotOwner | AlreadyShipped | AlreadyCancelled | OrderNotFound>>;
 
 type ShipOrder = (cmd: { orderId: OrderId; trackingNumber: TrackingNumber }) =>
   Promise<Result<OrderShipped, AlreadyCancelled | OrderNotFound>>;
 ```
-
-`createOrders(store: OrderStore, clock: Clock)` builds both operations. A lost database connection stays an exception.
 
 Caller sketch:
 
@@ -108,18 +79,15 @@ switch (result.error.kind) {
 }
 ```
 
-## 6. Walkthrough
+## 5. Key architectural trade-offs
 
-- **S1** `cancelOrder()` loads the order and checks R2. `OrderStore.transition()` writes `Cancelled` and a `RefundRequested` outbox row in one transaction. The update matches one row, so the call returns `OrderCancelled`.
-- **S2** The loaded state is `Shipped`, so `cancelOrder()` returns `AlreadyShipped` without a write.
-- **S3** Both operations load `AwaitingShipment`. `shipOrder()` commits first. The cancellation update matches no row, `orders` reloads the order, and it returns `AlreadyShipped`. R1 holds because the condition is in the write, not only in the earlier read.
-- **S4** The state is already `Cancelled`. `refunds` retries the outbox row with the same idempotency key, so the provider refunds at most once. After the retry limit, the row is marked for manual review. R4 holds once the refund succeeds or a person resolves it.
+- **Conditional write instead of a distributed lock (low-reversibility)**: a single-table conditional write prevents concurrent races without lock infrastructure; cost: the losing call reloads the row to report why it failed. **Flip condition**: switch to cross-store coordination only when one rule must hold across multiple databases or services.
+- **Transactional outbox instead of synchronous refund inside the request (low-reversibility)**: a database transaction cannot undo an external payment; cost: refunds complete seconds later and require a worker. **Flip condition**: call synchronously only if the business requires blocking cancellation on provider uptime and accepts manual reconciliation on post-refund commit failure.
+- **Single `Order` type with discriminated `state` instead of split top-level state types (high-reversibility)**: all writes pass through `orders`, which rechecks storage anyway; cost: read callers narrow on `order.state.kind`. **Flip condition**: split top-level state types once multiple callers repeatedly require `Shipped` guarantees in function signatures.
 
-## 7. Decisions
+## 6. Verification checklist
 
-- **Conditional write instead of a lock.** Constraint: two processes can handle the same order. Choice: put the state condition in the update. Cost: the losing operation needs a reload to report the reason.
-- **Outbox instead of calling the provider in the request.** Constraint: a transaction cannot undo a payment. Choice: record the refund request with the state change and send it later. Cost: the customer sees the refund a few seconds later, and a worker must run.
-
-## 8. Readiness
-
-Every rule has an enforcement point, and S1 to S4 walk through the proposed modules without a missing part. The retry limit for S4 is a configuration value and does not change the design.
+- **R1 (concurrency)**: run `cancelOrder()` and `shipOrder()` concurrently on one `AwaitingShipment` order -> expect one success, one rejection matching the winning state, and no `RefundRequested` row if shipment wins.
+- **R2 (ownership)**: call `cancelOrder()` with a different `customerId` -> expect `NotOwner` and no state write.
+- **R3 (type and load boundary)**: verify constructing `{ kind: 'Shipped' }` without `trackingNumber` fails type checking, and `OrderStore.load()` rejects a stored `Shipped` row with null tracking number.
+- **R4 (timeout retry and idempotency)**: force the first provider call to time out and the second to succeed -> expect the worker to retry with the same `orderId` key and complete exactly one refund.
