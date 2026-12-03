@@ -1,22 +1,30 @@
 # Design blueprint template
 
-Write for one-pass human understanding, not as a repetitive agent handoff spec. State each fact once, drop empty sections, and omit obvious happy or rejection paths that the diagram and contracts already show. Use the same 6-section flow for both in-conversation blueprints and `docs/design/NN-slug.md` files.
+Write for one-pass human reading at design-blueprint altitude. State each fact once, drop empty sections, and omit concrete implementation details (caller sketches, HTTP status codes, SQL clauses, async wrappers, and DI wiring). Use the same 6-section flow for both in-conversation blueprints and `docs/design/NN-slug.md` files.
 
 ````markdown
 # [Change name]
 
 Status: Ready for implementation | Provisional (if provisional: name the open decision, affected parts, and what settles it)
-Summary: [One sentence stating the chosen structure and its main reason.]
+Summary: [One sentence stating the chosen structure and its core reason.]
 
 ## 1. Overview and boundaries
 
 ```text
-Lifecycle: [state A] -> [state B]
-                     -> [state C] -> [external effect]
+[Lifecycle]
+StateA --(trigger)--> StateB
+       --(trigger)--> StateC --(event)--> EventName
 
-Modules:
-  [entry module]  ([role]) -> [owning module] ([what it owns and enforces])
-  [worker/other]  ([role]) -> [external system or event consumer]
+[Boundaries]
+Entry -> Owner: [what Entry validates and passes]
+Owner -> Downstream: [what event or explicit fact crosses the boundary]
+
+[Workflow: PrimaryCommand]
+1. Entry: [validate input boundary -> Command]
+2. Owner: [check rule and decide transition]
+   - reject -> [RejectionUnion]
+   - accept -> [commit StateC + emit EventName]
+3. Downstream: [consume EventName -> settle effect]
 ```
 
 Out of scope: [what this change does not cover]
@@ -28,39 +36,66 @@ Existing code and data compatibility:
 
 ## 2. Rules and guarantees
 
-- **R1 [business rule]** -> owned by `[module]`, kept by **[mechanism]** at `[exact enforcement point]` ([why no other path can bypass it]).
-- **R2 [business rule]** -> ...
+| Rule | Owner | Mechanism | Bypass guard |
+|---|---|---|---|
+| R1 [business rule] | [Boundary] | [Type / Boundary check / Conditional transition / Outbox] | [why no other path can bypass it] |
+| R2 [business rule] | [Boundary] | [mechanism] | [why no other path can bypass it] |
 
-## 3. Tricky flows
+## 3. Tricky scenarios
 
-[Draw compact `text` diagrams ONLY for competing updates, repeated requests, or post-commit side-effect failures where call order matters. Skip straightforward happy or rejection paths.]
-
-**[Scenario title — R#]**
+[Include ONLY for competing updates, repeated requests, or post-commit side-effect failures where ordering matters. Omit this entire section if none apply.]
 
 ```text
-[Competing paths or retry sequence with outcomes annotated inline]
+[Scenario: Competing actions or failure recovery (R#)]
+Path A (ActionA):
+  1. Owner: [step]
+  2. Owner: [guarded transition]
+     - matched -> [outcome]
+
+Path B (ActionB, concurrent):
+  1. Owner: [stale read or retry]
+  2. Owner: [guarded transition]
+     ! blocked -> [rejection or recovery outcome]
 ```
 
 ## 4. Data shapes and contracts
 
-```[lang]
-// Boundary notes: [where untrusted input is validated, which values are derived, and how dependencies are injected]
-[Target-language state types and caller-facing signatures using the codebase's error-handling convention]
-```
+```text
+// Value Objects & Core State
+EntityId = [constrained primitive rule]
 
-Caller sketch:
+Entity = {
+  id:    EntityId
+  field: ValueType          // note if derived
+  state: EntityState
+}
 
-```[lang]
-[Short caller handling success and each business rejection without repeating owner checks]
+EntityState =
+  | StateA
+  | StateB { fieldRequiredInB: Type }
+  | StateC { fieldRequiredInC: Type }
+
+// Commands, Events & Rejections
+PrimaryCommand = { ... }
+SuccessEvent   = { ... }
+Rejection      = RejectionA | RejectionB
+
+// Boundary Contracts
+Owner.operation : PrimaryCommand -> SuccessEvent | Rejection
+  emits DownstreamEvent (same transaction)
 ```
 
 ## 5. Key architectural trade-offs
 
-- **[Choice over alternative] (low/high reversibility)**: [constraint and chosen design]; cost: [accepted trade-off]. **Flip condition**: [what concrete business change would make the alternative better].
-- **[Open business premise, if any (non-blocking)]**: if [option A] -> [design branch A]; if [option B] -> [design branch B].
+**[Chosen design over alternative]** `[low-reversibility | high-reversibility]`
+- Trade-off: [why chosen under current constraint; accepted cost].
+- Flip when: [concrete business change that makes the alternative better].
+- Premise: [optional; include only when an open business decision creates non-blocking branches: if option A -> branch A; if option B -> branch B].
 
 ## 6. Verification checklist
 
-- **R1 ([aspect])**: [concrete test, type check, or migration check] -> expect [observable result].
-- **R2 ([aspect])**: ...
+| Rule | Check | Expected outcome |
+|---|---|---|
+| R1 | [concrete test, type check, or migration check] | [observable result] |
+| R2 | [concrete check] | [observable result] |
 ````
