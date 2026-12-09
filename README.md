@@ -130,6 +130,5 @@ All skills follow **ASD-STE100** principles:
 Built upon ideas from:
 - [mattpocock/skills](https://github.com/mattpocock/skills)
 - [cursor/pstack](https://github.com/cursor/pstack)
-- [tw93/waza](https://github.com/tw93/waza)
 
 Additional skills adapted from Claude Code's built-in skill library.

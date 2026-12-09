@@ -1,6 +1,6 @@
 ---
 name: design-walkthrough
-description: "Traces one business case through existing code, a design proposal, or an AI coding diff using high-fidelity abstract blueprint diagrams and domain data contrasts to judge types, contracts, and module boundaries. Use to understand business architecture, review AI-generated code, or build architectural decision judgment."
+description: "Traces one business case through existing code, a design proposal, or an AI coding diff using C4 boundary maps, flow diagrams, and DMMF data contrasts to judge types, contracts, and module boundaries. Use to understand business architecture, review AI-generated code, or build architectural decision judgment."
 ---
 
 # Design walkthrough
@@ -26,15 +26,15 @@ Stop once the evidence supports one clear, verifiable design judgment. Keep any 
 
 Share the exact same visual grammar as `shape` so blueprints and walkthroughs read as one design system. Stay at design-blueprint altitude: trace abstract decision, state-write, and effect steps rather than line-by-line code dumps, SQL clauses, or HTTP glue.
 
-Use `text` diagrams by default with these fixed primitives. Never draw directory trees, never use `|-` or `` `- `` tree glyphs, and never align annotations with right-margin spaces (they break in CJK text):
+Use `text` diagrams by default with these fixed primitives so walkthroughs render identically in terminals, editors, diffs, and Markdown viewers. Never draw ASCII boxes or directory trees, never use `|-` or `` `- `` tree glyphs, and never align annotations with right-margin spaces because they break in CJK text:
 
+- **`[C4: <System>]`**: a case-scoped layered C4 map showing `Actors`, `Inside system` (tag each item as `[Container]`, `[Domain Owner]`, `[Component]`, or `[Store]`), `External systems` (omit when none), and `Flows` (`Source -> Target: what crosses the boundary`), kept to 4 to 7 nodes around the case (domain names, not file paths).
 - **`[Lifecycle]`**: pure state transitions using `StateA --(trigger)--> StateB` and `--(event)-->` (4 to 7 nodes; never mix file paths or module lists here).
-- **`[Boundaries]`**: domain boundary roles using `Source -> Target: responsibility` (domain names, not file paths).
 - **`[Current Flow: <Name>]`**, **`[Competing Path: <Name>]`**, **`[Recommended Flow: <Name>]`**: numbered abstract steps using `1. Boundary: step` (attach `(file:line)` only when tracing real code or an AI diff), indented `- condition -> outcome` for branches, and indented `! bypass:` or `! race:` for failures.
 
 Use clean DMMF type notation for data shape contrasts (`Record = { field: Type }`, `Union = | A | B { field: Type }`), keeping real field and type names from the codebase when reviewing existing code or diffs.
 
-Use Mermaid only when asked or when writing a standalone visual document (`flowchart LR` or `stateDiagram-v2` for lifecycles; `sequenceDiagram` for call order and races; 4 to 7 nodes; quote labels with special characters; no HTML tags).
+Use Mermaid only when asked or when writing a standalone visual document: map `[C4: <System>]` to `flowchart LR` with `subgraph` boundaries and cylinder `[(...)]` stores (avoid experimental `C4Context` macro syntax), `stateDiagram-v2` for lifecycles, and `sequenceDiagram` for call order and races; quote labels with spaces, punctuation, or CJK text, and omit HTML tags.
 
 ## Present the walkthrough
 
@@ -44,19 +44,35 @@ Follow these five stops in order:
 
 ### 1. Coordinate map and core decision
 
-Open with a `[Lifecycle]` and `[Boundaries]` `text` map around the case. Then state in one sentence the single design decision this walkthrough examines. Avoid dumping the whole repository or jumping straight into line-level details.
+Open with a case-scoped `[C4: <System>]` and `[Lifecycle]` `text` map around the case. Then state in one sentence the single design decision this walkthrough examines. Avoid dumping the whole repository or jumping straight into line-level details.
 
 Example:
 
 ```text
+[C4: Order Platform]
+Actors:
+  - Customer: submits order cancellation
+  - Warehouse: submits shipment confirmation
+
+Inside system:
+  - Entry [Container]: handles cancel API requests
+  - Shipping [Container]: handles shipment updates
+  - Orders [Domain Owner]: owns order state and transitions
+  - OrderStore [Store]: persists Order state
+
+External systems:
+  - Payment [External]: executes customer refunds
+
+Flows:
+  Customer -> Entry: CancelOrder
+  Warehouse -> Shipping: ShipOrder
+  Entry -> OrderStore: overwrite Order state (current)
+  Entry -> Payment: trigger refund (current)
+  Shipping -> OrderStore: overwrite Order state (current)
+
 [Lifecycle]
 Paid --(ship)---> Shipped
      --(cancel)-> Cancelled --(event)--> RefundRequested
-
-[Boundaries]
-Entry -> Orders: forward customer cancellation requests
-Shipping -> Orders: request shipment state transition
-Orders -> Payment: trigger refund after cancellation
 ```
 
 Core decision: whether `Entry` can check order status and trigger refund before persisting `Cancelled`, or whether `Orders` must guard the transition atomically and decouple refund execution.
