@@ -16,17 +16,16 @@ This skill library emphasizes:
 
 Start here when requirements are unclear or assumptions are hidden.
 
-- **talk** - Turn rough ideas into evidence-grounded decisions through dialogue. Surfaces hidden assumptions before they become code.
-- **clarify** - Explain an unclear agent answer in plain language while preserving its meaning and uncertainty.
-- **find-core-problem** - Analyze implicit needs and contradictions to find the core problem.
-- **interpret** - Understand a rough request and restate the user's intended outcome without inventing requirements.
+- **talk** - Align explicit functional requirements through a draft-first brief with concrete scenarios, scope boundaries, and visible assumptions.
+- **interpret** - Understand a rough request, name vague wording with exact domain terms and plain explanations, and stop before acting.
 - **grilling** - Stress-test plans through relentless questioning. Maps decisions as a tree and works the frontier in rounds.
+- **ambition** - Raise a task's bar by orders of magnitude and rewrite the prompt with a concrete target, rigorous method, and proof.
 
 ### Structure Design
 
 Design interfaces and ownership before writing code.
 
-- **shape** - Design code before AI implementation. Writes the workflow and business rules, gives each rule an owner and a guarantee, then derives types, contracts, and boundaries in one design doc.
+- **shape** - Design code before AI implementation. Draws C4 architecture maps, workflows, business rules with owners and guarantees, and DMMF types and contracts in one blueprint.
 - **design-walkthrough** - Follow a business case from its trigger to its result in a new design or existing code. See how the types, contracts, and module boundaries support the business rule.
 - **discovering-state-machines** - Trace the lifecycle rules behind a behavior in existing code and return cited findings. Runs as shape's exploration subagent or on its own.
 
@@ -38,7 +37,16 @@ Systematic verification from unit tests to end-to-end proof.
 - **create-verification-skill** - Generate custom verification skills for specific scenarios.
 - **maintain-verification-skill** - Update and improve existing verification skills.
 - **tdd** - Test-driven development workflow.
-- **method** - Apply specific methodologies: First Principles, Adversarial Review, Ablation Experiment, Occam's Razor, List Uncertainties, Independent Thinking, Critical Thinking, High Cohesion/Low Coupling.
+
+### Product Polish & Refactoring
+
+Raise product speed, polish, and codebase simplicity with measured proof.
+
+- **go-better** - Polish the product for one round with parallel subagents to fix the worst friction, merge cleanly, and log results.
+- **go-faster** - Make user-facing paths 10 to 100x faster at p99, proven with before-and-after benchmarks and regression checks.
+- **prune-complexity** - Cut accidental complexity 3 to 10x with strict types, exhaustive unions, and behavior-preserving refactors.
+- **prune-dead** - Delete dead code, unused dependencies, flags, and assets using whole-program reachability checks.
+- **prune-tests** - Trim the test suite to the smallest fast set that kills every mutant caught today.
 
 ### Documentation & Communication
 
@@ -46,7 +54,7 @@ Write clear explanations and documentation.
 
 - **explaining-code** - Explain code, systems, and changes with diagrams, pseudocode, call trees, and diffs.
 - **writing-prompts** - Write system prompts, tool descriptions, and skill instructions that models can follow.
-- **plain-writing** - Write clear prose: simple words, complete sentences, no jargon, 25 specific rules.
+- **unslop** - Cut AI tells, filler, and abstract wording from prose using 28 direct rules.
 - **answer-me-with-html** - Turn complex answers into visual HTML explainers with diagrams and interactive elements.
 
 ### Skill Development
@@ -65,16 +73,14 @@ Delegate research to background agents.
 
 Maintain consistent code quality.
 
-- **typescript-best-practices** - TypeScript conventions and patterns.
 - **no-comments** - Keep comments brief and skip comments that repeat the code.
-- **unslop** - Remove unnecessary verbosity from code and prose.
 
 ## 🚀 Usage
 
 Skills are invoked with `/<skill-name>` in your AI assistant:
 
 ```
-/talk Should we use microservices or monolith?
+/talk Align the refund rules and edge cases for customer orders
 ```
 
 ```
@@ -96,18 +102,18 @@ Skills are invoked with `/<skill-name>` in your AI assistant:
 ## 🔄 Typical Workflows
 
 ### Planning a Feature
-1. `/talk` - Understand the goal and surface assumptions
+1. `/talk` - Align explicit requirements and scenarios
 2. `/shape` - Design the structure
 3. `/proving-changes` - Verify end-to-end
 
 ### Debugging
-1. `/find-core-problem` - Identify the real issue
+1. `/interpret` - Separate the symptom from the underlying problem
 2. `/explaining-code` - Document the current behavior
 3. `/proving-changes` - Prove the fix works
 
 ### Documentation
 1. `/explaining-code` - Generate technical explanation
-2. `/plain-writing` - Clean up the prose
+2. `/unslop` - Clean up the prose
 
 ## 📖 Language Style
 

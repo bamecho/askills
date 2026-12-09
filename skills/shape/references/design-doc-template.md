@@ -11,13 +11,29 @@ Summary: [One sentence stating the chosen structure and its core reason.]
 ## 1. Overview and boundaries
 
 ```text
+[C4: System Name]
+Actors:
+  - Actor: [who initiates the request]
+
+Inside system:
+  - Entry [Container]: [what Entry validates and builds]
+  - Owner [Domain Owner]: [what state and rules Owner controls]
+  - Store & Outbox [Store]: [what state and events commit atomically]
+  - Downstream [Container]: [what async or secondary effect Downstream runs]
+
+External systems:
+  - ExternalSystem [External]: [external capability called across the boundary]
+
+Flows:
+  Actor -> Entry: PrimaryCommand
+  Entry -> Owner: validated command
+  Owner -> Store & Outbox: atomic state + EventName
+  Store & Outbox -> Downstream: EventName
+  Downstream -> ExternalSystem: external effect
+
 [Lifecycle]
 StateA --(trigger)--> StateB
        --(trigger)--> StateC --(event)--> EventName
-
-[Boundaries]
-Entry -> Owner: [what Entry validates and passes]
-Owner -> Downstream: [what event or explicit fact crosses the boundary]
 
 [Workflow: PrimaryCommand]
 1. Entry: [validate input boundary -> Command]

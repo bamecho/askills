@@ -1,6 +1,6 @@
 ---
 name: shape
-description: "Turns agreed requirements into a high-fidelity, abstract code blueprint before AI implementation: lifecycle and boundary maps, abstract workflow steps, rules matrix, tricky concurrency or failure scenarios, domain data shapes and contracts, trade-offs, and a verification matrix. Use before AI coding when a change adds or alters state, rules, data shapes, interfaces, or module boundaries. Skip routine edits whose structure is settled."
+description: "Turns agreed requirements into a human-readable code blueprint before AI implementation: C4 architecture maps, lifecycle and workflow steps, rules matrix, tricky concurrency or failure scenarios, DMMF data shapes and contracts, trade-offs, and a verification checklist. Use before AI coding when a change adds or alters state, rules, data shapes, interfaces, or module boundaries. Skip routine edits whose structure is settled."
 ---
 
 # Shape: Design code before implementation
@@ -44,24 +44,24 @@ Complete these checks before writing. Keep scratch work out of the blueprint; re
 
 ## Blueprint visual grammar
 
-Keep the output at design-blueprint altitude. Clarify states, boundaries, abstract steps, and data shapes; omit concrete implementation details such as `Caller sketch` code, HTTP status mapping, SQL clauses, framework or async wrappers (`Promise`, `Result`), and DI factory wiring.
+Keep the output at design-blueprint altitude. Clarify actors, boundaries, states, abstract steps, and data shapes. Omit concrete implementation details such as `Caller sketch` code, HTTP status mapping, SQL clauses, framework or async wrappers, and DI factory wiring.
 
-Use `text` diagrams by default with exactly these four fixed primitives. Never draw directory trees, never use `|-` or `` `- `` tree glyphs, and never align annotations with right-margin spaces (they break in CJK text):
+Use `text` diagrams by default so blueprints render identically in terminals, editors, diffs, and Markdown viewers. Never draw ASCII boxes or directory trees, never use `|-` or `` `- `` tree glyphs, and never align annotations with right-margin spaces because they break in CJK text:
 
-- **`[Lifecycle]`**: pure state transitions using `StateA --(trigger)--> StateB` and `--(event)-->` (4 to 7 nodes; never mix file paths or module lists here).
-- **`[Boundaries]`**: domain boundary roles using `Source -> Target: responsibility` (domain names, not file paths; cite code paths only in the existing-code block).
+- **`[C4: <System>]`**: a layered C4 architecture map showing `Actors`, `Inside system` (tag each item as `[Container]`, `[Domain Owner]`, `[Component]`, or `[Store]`), `External systems` (omit when none), and `Flows` (`Source -> Target: what crosses the boundary`). Use 4 to 7 nodes for localized changes and 4 to 9 nodes for multi-service or async changes. Never mix file paths here; cite code paths only in the existing-code block.
+- **`[Lifecycle]`**: pure state transitions using `StateA --(trigger)--> StateB` and `--(event)-->`, 4 to 7 nodes, never mixing file paths or module lists.
 - **`[Workflow: <Name>]`**: numbered abstract steps using `1. Boundary: abstract step`, with indented `- condition -> outcome` for branches. Reference named rejection unions here and define their variants once in Section 4.
 - **`[Scenario: <Name> (R#)]`**: competing paths (`Path A` / `Path B`) or failure recovery using the same numbered steps, `- condition -> outcome` for branches, and `! risk -> consequence` for failures or races.
 
 Use clean, language-agnostic DMMF type notation in `text` blocks for data shapes and contracts (`Record = { field: Type }`, `Union = | A | B { field: Type }`, `Boundary.op : Input -> Outcome | Rejection`, with any `emits Event` indented two spaces on the next line). Reuse existing domain type names when integrating with existing code, and define every domain type referenced in a contract.
 
-Use Mermaid only when asked or when writing a standalone visual document (`flowchart LR` or `stateDiagram-v2` for lifecycles; `sequenceDiagram` for races; 4 to 7 nodes; quote labels with special characters; no HTML tags).
+Use Mermaid only when asked or when writing a standalone visual document: map `[C4: <System>]` to `flowchart LR` with `subgraph` boundaries and cylinder `[(...)]` stores (avoid experimental `C4Context` macro syntax), `stateDiagram-v2` for lifecycles, and `sequenceDiagram` for races; quote labels with spaces, punctuation, or CJK text, and omit HTML tags.
 
 ## Write the blueprint
 
 Write for one-pass human reading. Say each fact once, drop empty sections (never write `Existing code: None`), and match each section to its visual component (see [design-doc-template.md](references/design-doc-template.md) and [worked-example.md](references/worked-example.md)):
 
-1. **Overview and boundaries**: status (`Ready for implementation` or `Provisional`), one-sentence summary, unified `text` blueprint containing `[Lifecycle]`, `[Boundaries]`, and primary `[Workflow: <Name>]`, out of scope, and (only when touching existing code) existing code and data compatibility with `path:line` anchors.
+1. **Overview and boundaries**: status (`Ready for implementation` or `Provisional`), one-sentence summary, unified `text` blueprint containing `[C4: <System>]`, `[Lifecycle]`, and primary `[Workflow: <Name>]`, out of scope, and existing code and data compatibility with `path:line` anchors when touching existing code.
 2. **Rules and guarantees**: Markdown table with columns `Rule | Owner | Mechanism | Bypass guard`, one row per rule (`R1..Rn`).
 3. **Tricky scenarios** (omit if none): `[Scenario: <Name> (R#)]` diagrams only for competing updates, repeated requests, or post-commit failure recovery where ordering matters.
 4. **Data shapes and contracts**: one self-contained DMMF model block grouped into value objects and core state, commands/events/rejections, and abstract boundary contracts. Keep field annotations short inline notes (such as `// derived`); never stuff prose paragraphs into code comments or add caller code.

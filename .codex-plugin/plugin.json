@@ -1,15 +1,15 @@
 {
   "name": "myelin",
   "version": "0.2.0",
-  "description": "Agent effectiveness skills: method routing, grilling, thinking, and design workflows.",
+  "description": "Agent effectiveness skills: problem understanding, grilling, structure design, and verification workflows.",
   "author": {
     "name": "Bam"
   },
   "skills": "./skills/",
   "interface": {
     "displayName": "Skills",
-    "shortDescription": "Agent method routing and engineering workflows.",
-    "longDescription": "Collection of skills for agent effectiveness: method router (8 principles), grilling, assumption-gated thinking, codebase design, and verification workflows.",
+    "shortDescription": "Agent problem understanding, design, and verification workflows.",
+    "longDescription": "Collection of skills for agent effectiveness: problem understanding, grilling, assumption-gated thinking, codebase design, and verification workflows.",
     "category": "Productivity",
     "capabilities": [
       "Skills"

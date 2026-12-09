@@ -8,14 +8,31 @@ Summary: `Orders` owns order state and guards transitions with a conditional sta
 ## 1. Overview and boundaries
 
 ```text
+[C4: Order Platform]
+Actors:
+  - Customer: requests order cancellation
+  - Warehouse: submits shipment confirmation
+
+Inside system:
+  - Entry API [Container]: validate request input and build domain commands
+  - Orders [Domain Owner]: own order state and guard state transitions
+  - Order DB & Outbox [Store]: persist Order state and RefundRequested atomically
+  - Refunds Worker [Container]: consume RefundRequested and settle refunds
+
+External systems:
+  - PaymentProvider [External]: execute refund API with orderId idempotency key
+
+Flows:
+  Customer -> Entry API: CancelOrder
+  Warehouse -> Entry API: ShipOrder
+  Entry API -> Orders: validated command
+  Orders -> Order DB & Outbox: atomic state + RefundRequested
+  Order DB & Outbox -> Refunds Worker: RefundRequested
+  Refunds Worker -> PaymentProvider: idempotent refund
+
 [Lifecycle]
 AwaitingShipment --(ship)---> Shipped
                  --(cancel)-> Cancelled --(event)--> RefundRequested
-
-[Boundaries]
-Entry -> Orders: validate request input and build domain commands
-Orders -> Refunds: emit RefundRequested in the same transaction as Cancelled
-Refunds -> PaymentProvider: settle refund asynchronously with idempotency key
 
 [Workflow: CancelOrder]
 1. Entry: validate input boundary -> CancelOrder
