@@ -23,6 +23,6 @@ Only after I confirm your understanding works, make the task deeper, not bigger.
 3. The specific methods and tools they would use.
 4. What, other than you or me, would show the result is right (such as a test, benchmark, checker, or real sample set).
 
-Then rewrite my prompt to ask for exactly that. Have the rewritten prompt ask the agent to prototype any choice an experiment can settle (such as caching vs. batching) and recommend an option based on what it observed. Leave product or preference choices that no experiment can settle (such as speed vs. strict consistency) for me to make. If any of those choices remain open, list them for me to confirm as a numbered list, one item per line.
+Then rewrite my prompt to ask for exactly that. Name each specific choice an experiment can settle (such as caching vs. batching) in the rewritten prompt. Have the prompt ask for a throwaway prototype outside production code and a recommendation from the observed result. Leave product or preference choices that no experiment can settle (such as speed vs. strict consistency) for me to make. If any of those choices remain open, list them for me to confirm as a numbered list, one item per line.
 
 Stop after rewriting, and do not run work tools. On a correction, update only what shifted and refresh the prompt. Wait for my explicit instruction before acting.
