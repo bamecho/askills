@@ -25,7 +25,7 @@ Start here when requirements are unclear or assumptions are hidden.
 
 Design interfaces and ownership before writing code.
 
-- **shape** - Design code before AI implementation. Draws C4 architecture maps, workflows, business rules with owners and guarantees, and DMMF types and contracts in one blueprint.
+- **shape** - Design code before AI implementation. Draws Mermaid C4, lifecycle, workflow, and scenario diagrams with business rules and DMMF contracts in one blueprint.
 - **design-walkthrough** - Follow a business case from its trigger to its result in a new design or existing code. See how the types, contracts, and module boundaries support the business rule.
 - **discovering-state-machines** - Trace the lifecycle rules behind a behavior in existing code and return cited findings. Runs as shape's exploration subagent or on its own.
 

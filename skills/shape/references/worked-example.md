@@ -7,39 +7,64 @@ Summary: `Orders` owns order state and guards transitions with a conditional sta
 
 ## 1. Overview and boundaries
 
-```text
-[C4: Order Platform]
-Actors:
-  - Customer: requests order cancellation
-  - Warehouse: submits shipment confirmation
+```mermaid
+flowchart LR
+  Customer(["Customer"])
+  Warehouse(["Warehouse"])
+  Payment["PaymentProvider"]:::ext
 
-Inside system:
-  - Entry API [Container]: validate request input and build domain commands
-  - Orders [Domain Owner]: own order state and guard state transitions
-  - Order DB & Outbox [Store]: persist Order state and RefundRequested atomically
-  - Refunds Worker [Container]: consume RefundRequested and settle refunds
+  subgraph Platform["Order Platform"]
+    Entry["Entry API"]
+    Orders["Orders (Domain Owner)"]:::owner
+    Store[("Order DB & Outbox")]:::store
+    Refunds["Refunds Worker"]
+  end
 
-External systems:
-  - PaymentProvider [External]: execute refund API with orderId idempotency key
+  Customer -->|"CancelOrder"| Entry
+  Warehouse -->|"ShipOrder"| Entry
+  Entry -->|"validated command"| Orders
+  Orders -->|"atomic state + RefundRequested"| Store
+  Store -->|"RefundRequested"| Refunds
+  Refunds -->|"idempotent refund"| Payment
 
-Flows:
-  Customer -> Entry API: CancelOrder
-  Warehouse -> Entry API: ShipOrder
-  Entry API -> Orders: validated command
-  Orders -> Order DB & Outbox: atomic state + RefundRequested
-  Order DB & Outbox -> Refunds Worker: RefundRequested
-  Refunds Worker -> PaymentProvider: idempotent refund
+  classDef owner fill:#E7F3F8,stroke:#529CCA,color:#1F3A4D
+  classDef store fill:#FBF3DB,stroke:#DFAB01,color:#4A3A00
+  classDef ext fill:#F1F1EF,stroke:#9B9A97,color:#37352F
+```
 
-[Lifecycle]
-AwaitingShipment --(ship)---> Shipped
-                 --(cancel)-> Cancelled --(event)--> RefundRequested
+```mermaid
+stateDiagram-v2
+  [*] --> AwaitingShipment
+  AwaitingShipment --> Shipped : ship
+  AwaitingShipment --> Cancelled : cancel / emit RefundRequested
+  Shipped --> [*]
+  Cancelled --> [*]
 
-[Workflow: CancelOrder]
-1. Entry: validate input boundary -> CancelOrder
-2. Orders: verify customer ownership and AwaitingShipment state
-   - reject -> CancelRejection
-   - accept -> commit Cancelled + emit RefundRequested (atomic)
-3. Refunds: consume RefundRequested -> settle refund idempotently
+  classDef active fill:#E7F3F8,stroke:#529CCA,color:#1F3A4D
+  classDef done fill:#EDF3EC,stroke:#448361,color:#1D3B2A
+  classDef stop fill:#FDEBEC,stroke:#E03E3E,color:#5C1A1A
+  class AwaitingShipment active
+  class Shipped done
+  class Cancelled stop
+```
+
+```mermaid
+flowchart TD
+  S1["1. Entry API: validate input -> CancelOrder"]
+  S2["2. Orders: verify customer ownership and AwaitingShipment"]:::owner
+  R["Reject -> CancelRejection"]:::risk
+  S3["3. Orders: commit Cancelled + emit RefundRequested (atomic)"]:::store
+  S4["4. Refunds Worker: consume RefundRequested -> settle idempotently"]:::safe
+
+  S1 --> S2
+  S2 -->|"reject"| R
+  S2 -->|"accept"| S3
+  S3 --> S4
+
+  classDef owner fill:#E7F3F8,stroke:#529CCA,color:#1F3A4D
+  classDef store fill:#FBF3DB,stroke:#DFAB01,color:#4A3A00
+  classDef risk fill:#FDEBEC,stroke:#E03E3E,color:#5C1A1A
+  classDef safe fill:#EDF3EC,stroke:#448361,color:#1D3B2A
 ```
 
 Out of scope: partial cancellation of single lines, refunds after delivery.
@@ -55,27 +80,56 @@ Out of scope: partial cancellation of single lines, refunds after delivery.
 
 ## 3. Tricky scenarios
 
-```text
-[Scenario: Competing CancelOrder and ShipOrder (R1)]
-Path A (ShipOrder):
-  1. Orders: load AwaitingShipment
-  2. Orders: conditional transition AwaitingShipment -> Shipped
-     - matched -> commit Shipped, return OrderShipped
+**Competing CancelOrder and ShipOrder (R1)**
 
-Path B (CancelOrder, concurrent):
-  1. Orders: load AwaitingShipment (stale snapshot)
-  2. Orders: conditional transition AwaitingShipment -> Cancelled
-     ! 0 matched -> reload Shipped, reject AlreadyShipped (no RefundRequested emitted)
+```mermaid
+sequenceDiagram
+  participant Warehouse as Warehouse (ShipOrder)
+  participant Customer as Customer (CancelOrder)
+  participant Orders as Orders
+  participant Store as Order DB & Outbox
+
+  Warehouse->>Orders: 1. ShipOrder (loads AwaitingShipment)
+  Customer->>Orders: 1. CancelOrder (loads stale AwaitingShipment)
+  rect rgb(231, 243, 248)
+    Orders->>Store: 2. conditional transition AwaitingShipment -> Shipped
+    Store-->>Orders: matched -> commit Shipped
+    Orders-->>Warehouse: OrderShipped
+  end
+  rect rgb(253, 235, 236)
+    Orders->>Store: 2. conditional transition AwaitingShipment -> Cancelled
+    Store-->>Orders: 0 matched
+    Note over Orders,Store: ! race: reload Shipped, reject AlreadyShipped, no RefundRequested emitted
+    Orders-->>Customer: AlreadyShipped
+  end
 ```
 
-```text
-[Scenario: Payment Timeout After Cancellation (R4)]
-1. Orders: atomic commit Cancelled + RefundRequested (key: orderId)
-2. Refunds: attempt 1 -> PaymentProvider (key: orderId)
-   ! timeout -> RefundRequested stays pending
-3. Refunds: attempt 2 -> PaymentProvider (same key: orderId)
-   - accepted -> mark RefundSettled (single refund)
-   - retry limit reached -> mark NeedsManualReview
+**Payment Timeout After Cancellation (R4)**
+
+```mermaid
+sequenceDiagram
+  participant Orders as Orders
+  participant Store as Order DB & Outbox
+  participant Refunds as Refunds Worker
+  participant Payment as PaymentProvider
+
+  rect rgb(231, 243, 248)
+    Orders->>Store: 1. atomic commit Cancelled + RefundRequested (key: orderId)
+  end
+  Store->>Refunds: deliver RefundRequested
+  rect rgb(253, 235, 236)
+    Refunds->>Payment: 2. attempt 1 refund (key: orderId)
+    Note over Refunds,Payment: ! risk: timeout -> RefundRequested stays pending
+  end
+  rect rgb(237, 243, 236)
+    Refunds->>Payment: 3. attempt 2 refund (same key: orderId)
+    alt accepted
+      Payment-->>Refunds: settled (single refund)
+      Refunds->>Store: mark RefundSettled
+    else retry limit reached
+      Refunds->>Store: mark NeedsManualReview
+    end
+  end
 ```
 
 ## 4. Data shapes and contracts

@@ -1,6 +1,6 @@
 ---
 name: design-walkthrough
-description: "Traces one business case through existing code, a design proposal, or an AI coding diff using C4 boundary maps, flow diagrams, and DMMF data contrasts to judge types, contracts, and module boundaries. Use to understand business architecture, review AI-generated code, or build architectural decision judgment."
+description: "Traces one business case through existing code, a design proposal, or an AI coding diff using Mermaid C4 boundary maps, sequence flow diagrams, and DMMF data contrasts to judge types, contracts, and module boundaries. Use to understand business architecture, review AI-generated code, or build architectural decision judgment."
 ---
 
 # Design walkthrough
@@ -24,17 +24,41 @@ Stop once the evidence supports one clear, verifiable design judgment. Keep any 
 
 ## Blueprint visual grammar
 
-Share the exact same visual grammar as `shape` so blueprints and walkthroughs read as one design system. Stay at design-blueprint altitude: trace abstract decision, state-write, and effect steps rather than line-by-line code dumps, SQL clauses, or HTTP glue.
+Share the exact same Mermaid visual grammar as `shape` so blueprints and walkthroughs read as one design system. Stay at design-blueprint altitude: trace abstract decisions, state writes, and side effects instead of line-by-line code dumps, SQL clauses, or HTTP glue.
 
-Use `text` diagrams by default with these fixed primitives so walkthroughs render identically in terminals, editors, diffs, and Markdown viewers. Never draw ASCII boxes or directory trees, never use `|-` or `` `- `` tree glyphs, and never align annotations with right-margin spaces because they break in CJK text:
+Use Mermaid for all diagrams and follow this four-step procedure:
 
-- **`[C4: <System>]`**: a case-scoped layered C4 map showing `Actors`, `Inside system` (tag each item as `[Container]`, `[Domain Owner]`, `[Component]`, or `[Store]`), `External systems` (omit when none), and `Flows` (`Source -> Target: what crosses the boundary`), kept to 4 to 7 nodes around the case (domain names, not file paths).
-- **`[Lifecycle]`**: pure state transitions using `StateA --(trigger)--> StateB` and `--(event)-->` (4 to 7 nodes; never mix file paths or module lists here).
-- **`[Current Flow: <Name>]`**, **`[Competing Path: <Name>]`**, **`[Recommended Flow: <Name>]`**: numbered abstract steps using `1. Boundary: step` (attach `(file:line)` only when tracing real code or an AI diff), indented `- condition -> outcome` for branches, and indented `! bypass:` or `! race:` for failures.
+1. **Select only the case-scoped views this walkthrough needs.**
+   - **C4 boundary map (`flowchart LR`)**: scope to 4 to 7 nodes around the case (actors, system `subgraph`, owners, stores, external systems, and current flows).
+   - **Lifecycle (`stateDiagram-v2`)**: include only when the case depends on state transitions (4 to 7 states).
+   - **Current flow and competing path (`sequenceDiagram`)**: trace the current code, proposal, or AI diff; interleave competing calls in the same timeline when a race exists.
+   - **Recommended flow (`sequenceDiagram`)**: reuse the exact same boundary participant labels from step 2 so the structural change aligns column-for-column.
 
-Use clean DMMF type notation for data shape contrasts (`Record = { field: Type }`, `Union = | A | B { field: Type }`), keeping real field and type names from the codebase when reviewing existing code or diffs.
+2. **Map abstractions and evidence anchors.**
+   - Use domain names in C4 and Lifecycle diagrams; never mix file paths into them.
+   - When tracing real code or an AI diff, attach `(file:line)` anchors to `sequenceDiagram` participant labels (such as `participant Entry as Entry (orders-controller.ts:24)`).
+   - Keep failure notes (`! bypass:` or `! race:`) on `Note over` lines directly beside the offending call.
 
-Use Mermaid only when asked or when writing a standalone visual document: map `[C4: <System>]` to `flowchart LR` with `subgraph` boundaries and cylinder `[(...)]` stores (avoid experimental `C4Context` macro syntax), `stateDiagram-v2` for lifecycles, and `sequenceDiagram` for call order and races; quote labels with spaces, punctuation, or CJK text, and omit HTML tags.
+3. **Build in fixed reading order with Notion light semantics and clear labels.**
+   - **C4 (`flowchart LR`)**: flow left-to-right from actors through the system `subgraph` to external systems, with cylinder `[(...)]` stores.
+   - **Lifecycle (`stateDiagram-v2`)**: flow from `[*]` through active states to terminal outcomes.
+   - **Walkthrough flows (`sequenceDiagram`)**: order participants left-to-right from caller to store or external system. Highlight bypass or race segments with Notion light red `rect rgb(253, 235, 236)` and `Note over`. Highlight guarded atomic transitions with Notion light blue `rect rgb(231, 243, 248)` and async recovery or settlement with Notion light green `rect rgb(237, 243, 236)`.
+   - **Notion light semantic palette** (same as `shape`):
+     - `owner` / active state: `fill:#E7F3F8,stroke:#529CCA,color:#1F3A4D`
+     - `store`: `fill:#FBF3DB,stroke:#DFAB01,color:#4A3A00`
+     - `ext`: `fill:#F1F1EF,stroke:#9B9A97,color:#37352F`
+     - `risk` / stop state: `fill:#FDEBEC,stroke:#E03E3E,color:#5C1A1A`
+     - `safe` / done state: `fill:#EDF3EC,stroke:#448361,color:#1D3B2A`
+   - **Bilingual labels and captions**: when writing in a non-English language while keeping English domain or code identifiers, add short inline translations (`Orders (订单域)`) or place a concise one-line caption directly below the diagram explaining the English terms.
+
+4. **Check rendering guardrails and readability.**
+   - Quote labels that contain spaces, punctuation, parentheses, arrows, or CJK text.
+   - Avoid semicolons (`;`) inside `sequenceDiagram` messages and `Note` lines because Mermaid parses `;` as a line break.
+   - Avoid experimental `C4Context` macro syntax; use standard `flowchart LR` with `subgraph`.
+   - Omit HTML tags (such as `<br/>`) inside diagram labels.
+   - Keep every diagram compact enough to scan in one pass.
+
+Keep data shape contrasts in clean DMMF `text` notation (`Record = { field: Type }`, `Union = | A | B { field: Type }`), preserving real field and type names from the codebase when reviewing existing code or diffs.
 
 ## Present the walkthrough
 
@@ -44,59 +68,79 @@ Follow these five stops in order:
 
 ### 1. Coordinate map and core decision
 
-Open with a case-scoped `[C4: <System>]` and `[Lifecycle]` `text` map around the case. Then state in one sentence the single design decision this walkthrough examines. Avoid dumping the whole repository or jumping straight into line-level details.
+Open with a case-scoped Mermaid C4 map (`flowchart LR`) and Lifecycle (`stateDiagram-v2`, when stateful) around the case. Then state in one sentence the single design decision this walkthrough examines. Avoid dumping the whole repository or jumping straight into line-level details.
 
 Example:
 
-```text
-[C4: Order Platform]
-Actors:
-  - Customer: submits order cancellation
-  - Warehouse: submits shipment confirmation
+```mermaid
+flowchart LR
+  Customer(["Customer"])
+  Warehouse(["Warehouse"])
+  Payment["Payment"]:::ext
 
-Inside system:
-  - Entry [Container]: handles cancel API requests
-  - Shipping [Container]: handles shipment updates
-  - Orders [Domain Owner]: owns order state and transitions
-  - OrderStore [Store]: persists Order state
+  subgraph Platform["Order Platform"]
+    Entry["Entry"]
+    Shipping["Shipping"]
+    Orders["Orders (Domain Owner)"]:::owner
+    OrderStore[("OrderStore")]:::store
+  end
 
-External systems:
-  - Payment [External]: executes customer refunds
+  Customer -->|"CancelOrder"| Entry
+  Warehouse -->|"ShipOrder"| Shipping
+  Entry -->|"overwrite Order state (current)"| OrderStore
+  Entry -->|"trigger refund (current)"| Payment
+  Shipping -->|"overwrite Order state (current)"| OrderStore
 
-Flows:
-  Customer -> Entry: CancelOrder
-  Warehouse -> Shipping: ShipOrder
-  Entry -> OrderStore: overwrite Order state (current)
-  Entry -> Payment: trigger refund (current)
-  Shipping -> OrderStore: overwrite Order state (current)
+  classDef owner fill:#E7F3F8,stroke:#529CCA,color:#1F3A4D
+  classDef store fill:#FBF3DB,stroke:#DFAB01,color:#4A3A00
+  classDef ext fill:#F1F1EF,stroke:#9B9A97,color:#37352F
+```
 
-[Lifecycle]
-Paid --(ship)---> Shipped
-     --(cancel)-> Cancelled --(event)--> RefundRequested
+```mermaid
+stateDiagram-v2
+  [*] --> Paid
+  Paid --> Shipped : ship
+  Paid --> Cancelled : cancel / emit RefundRequested
+  Shipped --> [*]
+  Cancelled --> [*]
+
+  classDef active fill:#E7F3F8,stroke:#529CCA,color:#1F3A4D
+  classDef done fill:#EDF3EC,stroke:#448361,color:#1D3B2A
+  classDef stop fill:#FDEBEC,stroke:#E03E3E,color:#5C1A1A
+  class Paid active
+  class Shipped done
+  class Cancelled stop
 ```
 
 Core decision: whether `Entry` can check order status and trigger refund before persisting `Cancelled`, or whether `Orders` must guard the transition atomically and decouple refund execution.
 
 ### 2. Current flow, bypass points, and reusable lens
 
-Trace the current code, proposal, or AI diff in a `[Current Flow: <Name>]` block. When another path competes with it, add a `[Competing Path: <Name>]` block right below. Put `file:line` anchors on the boundary label when reading real code, and put failure annotations on indented `! bypass:` or `! race:` lines. End with one short **Reusable check.** line.
+Trace the current code, proposal, or AI diff in a Mermaid `sequenceDiagram`. When another path competes with it, interleave that competing path on the same timeline so the race order is visible. Put `file:line` anchors on participant labels when reading real code, highlight offending steps in Notion light red `rect rgb(253, 235, 236)`, and put `! bypass:` or `! race:` annotations on `Note over` lines. End with one short **Reusable check.** line.
 
 Example:
 
-```text
-[Current Flow: CancelOrder] (start: Paid)
-1. Entry (orders-controller.ts:24): load Order (Paid)
-2. Entry: check status !== Shipped
-   ! bypass: rule leaked to outer entry layer; repeat cancel passes too
-3. Entry -> Payment: trigger refund
-   ! bypass: external side effect runs before state commit
-4. Entry -> OrderStore: overwrite state to Cancelled
-   ! bypass: unconditional write ignores concurrent changes
+```mermaid
+sequenceDiagram
+  participant Entry as Entry (orders-controller.ts:24)
+  participant Shipping as Shipping (shipping-service.ts:44)
+  participant OrderStore as OrderStore
+  participant Payment as Payment
 
-[Competing Path: ShipOrder] (start: Paid)
-1. Shipping (shipping-service.ts:44): load Order (Paid, stale snapshot)
-2. Shipping -> OrderStore: overwrite state to Shipped
-   ! race: step 4 above overwrites Shipped -> order ends up Shipped and Refunded
+  Note over Entry,OrderStore: Start state: Paid
+  Entry->>OrderStore: 1. load Order (Paid)
+  rect rgb(253, 235, 236)
+    Note over Entry: ! bypass: rule leaked to outer entry layer, repeat cancel passes too
+    Entry->>Payment: 2. trigger refund before state commit
+    Note over Entry,Payment: ! bypass: external side effect runs before state commit
+  end
+  Note over Shipping,OrderStore: Competing path: ShipOrder (concurrent)
+  Shipping->>OrderStore: 3. load Order (Paid, stale snapshot)
+  Shipping->>OrderStore: 4. overwrite state to Shipped
+  rect rgb(253, 235, 236)
+    Entry->>OrderStore: 5. overwrite state to Cancelled (unconditional)
+    Note over Entry,OrderStore: ! race: overwrites Shipped -> order ends up Shipped and Refunded
+  end
 ```
 
 **Reusable check.** Check whether state rules leaked into an outer entry layer and whether any external side effect runs before state commits.
@@ -111,17 +155,32 @@ Example (guided mode only):
 
 ### 4. Recommended flow, data contrast, and decision scale
 
-Draw `[Recommended Flow: <Name>]` using the exact same boundary labels as step 2 so the structural change is immediate. When a data shape is part of the decision, add a short before/after DMMF type contrast instead of describing fields in prose.
+Draw the recommended flow as a Mermaid `sequenceDiagram` using the exact same boundary names as step 2 so the structural change is immediate. When a data shape is part of the decision, add a short before/after DMMF `text` contrast instead of describing fields in prose.
 
 Example:
 
-```text
-[Recommended Flow: CancelOrder] (start: Paid)
-1. Entry: validate request boundary -> CancelOrder
-2. Orders: verify ownership and conditional transition Paid -> Cancelled
-   - state changed -> reject AlreadyShipped | AlreadyCancelled
-   - matched -> commit Cancelled + RefundRequested (same transaction)
-3. Refunds: consume RefundRequested -> trigger refund idempotently
+```mermaid
+sequenceDiagram
+  participant Entry as Entry
+  participant Orders as Orders (Domain Owner)
+  participant OrderStore as OrderStore & Outbox
+  participant Refunds as Refunds
+  participant Payment as Payment
+
+  Entry->>Orders: 1. validate request -> CancelOrder
+  rect rgb(231, 243, 248)
+    Orders->>OrderStore: 2. verify ownership + conditional Paid -> Cancelled
+    alt state changed
+      OrderStore-->>Orders: 0 matched
+      Orders-->>Entry: reject AlreadyShipped | AlreadyCancelled
+    else matched
+      OrderStore-->>Orders: commit Cancelled + RefundRequested (same transaction)
+    end
+  end
+  rect rgb(237, 243, 236)
+    OrderStore->>Refunds: 3. consume RefundRequested
+    Refunds->>Payment: trigger refund idempotently
+  end
 ```
 
 ```text

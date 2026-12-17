@@ -1,6 +1,6 @@
 ---
 name: shape
-description: "Turns agreed requirements into a human-readable code blueprint before AI implementation: C4 architecture maps, lifecycle and workflow steps, rules matrix, tricky concurrency or failure scenarios, DMMF data shapes and contracts, trade-offs, and a verification checklist. Use before AI coding when a change adds or alters state, rules, data shapes, interfaces, or module boundaries. Skip routine edits whose structure is settled."
+description: "Turns agreed requirements into a human-readable code blueprint before AI implementation: Mermaid C4, lifecycle, workflow, and scenario diagrams, rules matrix, DMMF data shapes and contracts, trade-offs, and a verification checklist. Use before AI coding when a change adds or alters state, rules, data shapes, interfaces, or module boundaries. Skip routine edits whose structure is settled."
 ---
 
 # Shape: Design code before implementation
@@ -44,33 +44,57 @@ Complete these checks before writing. Keep scratch work out of the blueprint; re
 
 ## Blueprint visual grammar
 
-Keep the output at design-blueprint altitude. Clarify actors, boundaries, states, abstract steps, and data shapes. Omit concrete implementation details such as `Caller sketch` code, HTTP status mapping, SQL clauses, framework or async wrappers, and DI factory wiring.
+Keep every diagram at design-blueprint altitude. Show actors, boundaries, states, abstract steps, and failure order. Omit concrete code details such as `Caller sketch`, HTTP status mapping, SQL clauses, framework wrappers, and DI wiring.
 
-Use `text` diagrams by default so blueprints render identically in terminals, editors, diffs, and Markdown viewers. Never draw ASCII boxes or directory trees, never use `|-` or `` `- `` tree glyphs, and never align annotations with right-margin spaces because they break in CJK text:
+Use Mermaid for all diagrams. Follow this four-step procedure to build them instead of dumping one crowded graph:
 
-- **`[C4: <System>]`**: a layered C4 architecture map showing `Actors`, `Inside system` (tag each item as `[Container]`, `[Domain Owner]`, `[Component]`, or `[Store]`), `External systems` (omit when none), and `Flows` (`Source -> Target: what crosses the boundary`). Use 4 to 7 nodes for localized changes and 4 to 9 nodes for multi-service or async changes. Never mix file paths here; cite code paths only in the existing-code block.
-- **`[Lifecycle]`**: pure state transitions using `StateA --(trigger)--> StateB` and `--(event)-->`, 4 to 7 nodes, never mixing file paths or module lists.
-- **`[Workflow: <Name>]`**: numbered abstract steps using `1. Boundary: abstract step`, with indented `- condition -> outcome` for branches. Reference named rejection unions here and define their variants once in Section 4.
-- **`[Scenario: <Name> (R#)]`**: competing paths (`Path A` / `Path B`) or failure recovery using the same numbered steps, `- condition -> outcome` for branches, and `! risk -> consequence` for failures or races.
+1. **Select only the views this design needs.**
+   - **C4 boundaries (`flowchart LR`)**: draw actors, the system `subgraph`, owners, stores, external systems, and boundary flows. Keep 4 to 7 nodes for localized changes and 4 to 9 nodes for multi-service or async changes.
+   - **Lifecycle (`stateDiagram-v2`)**: include only when the change adds or alters entity states. Keep 4 to 7 states.
+   - **Primary workflow (`flowchart TD`)**: include when the main behavior has branching rejections, multi-boundary steps, or async handoffs. Omit it when a localized linear flow is already clear from the C4 edges. Use `sequenceDiagram` instead if cross-boundary call order is the main concern.
+   - **Tricky scenarios (`sequenceDiagram`)**: include only in Section 3 for competing updates, repeated requests, or post-commit failure recovery where interleaving order matters.
 
-Use clean, language-agnostic DMMF type notation in `text` blocks for data shapes and contracts (`Record = { field: Type }`, `Union = | A | B { field: Type }`, `Boundary.op : Input -> Outcome | Rejection`, with any `emits Event` indented two spaces on the next line). Reuse existing domain type names when integrating with existing code, and define every domain type referenced in a contract.
+2. **Map design concepts to blueprint roles.**
+   - Name nodes and edges with domain terms, commands, and events.
+   - Keep file paths out of C4 and Lifecycle diagrams; cite existing code only in the existing-code block.
+   - In workflows, reference named rejection unions and define their variants once in Section 4.
 
-Use Mermaid only when asked or when writing a standalone visual document: map `[C4: <System>]` to `flowchart LR` with `subgraph` boundaries and cylinder `[(...)]` stores (avoid experimental `C4Context` macro syntax), `stateDiagram-v2` for lifecycles, and `sequenceDiagram` for races; quote labels with spaces, punctuation, or CJK text, and omit HTML tags.
+3. **Build each diagram in fixed reading order with Notion light semantics and clear labels.**
+   - **C4 (`flowchart LR`)**: flow left-to-right from actors through the system `subgraph` to external systems, using cylinder `[(...)]` shapes for stores.
+   - **Lifecycle (`stateDiagram-v2`)**: flow from `[*]` through active states to terminal outcomes, labeling triggers and emitted events on transitions.
+   - **Workflow (`flowchart TD`)**: flow top-to-bottom in numbered steps (`1. Boundary: abstract step`) with labeled branch edges (`reject` / `accept`). Prefer plain boxes with labeled branches over oversized diamond nodes when a check has more than a few words.
+   - **Scenarios (`sequenceDiagram`)**: list participants left-to-right from caller to store or external system. Highlight races or failures with Notion light red `rect rgb(253, 235, 236)` and `Note over` callouts (`! risk:` or `! race:`). Highlight guarded atomic or safe recovery blocks with Notion light blue `rect rgb(231, 243, 248)` or green `rect rgb(237, 243, 236)`.
+   - **Notion light semantic palette**: apply restrained `classDef` roles only where role contrast aids scanning:
+     - `owner` / active state: `fill:#E7F3F8,stroke:#529CCA,color:#1F3A4D`
+     - `store`: `fill:#FBF3DB,stroke:#DFAB01,color:#4A3A00`
+     - `ext`: `fill:#F1F1EF,stroke:#9B9A97,color:#37352F`
+     - `risk` / stop state: `fill:#FDEBEC,stroke:#E03E3E,color:#5C1A1A`
+     - `safe` / done state: `fill:#EDF3EC,stroke:#448361,color:#1D3B2A`
+   - **Bilingual labels and captions**: when writing in a non-English language while keeping English domain or code identifiers, add a concise translation inline when short (`Orders (订单域)`) or place a one-line caption directly below the diagram explaining the English terms.
+
+4. **Check rendering guardrails and readability.**
+   - Quote labels that contain spaces, punctuation, parentheses, arrows, or CJK text.
+   - Avoid semicolons (`;`) inside `sequenceDiagram` messages and `Note` lines because Mermaid parses `;` as a line break.
+   - Avoid experimental `C4Context` macro syntax; use standard `flowchart LR` with `subgraph`.
+   - Omit HTML tags (such as `<br/>`) inside diagram labels.
+   - Verify each diagram stays within its node budget and reads cleanly in one pass.
+
+Keep Section 4 data shapes and contracts in clean, language-agnostic DMMF `text` notation (`Record = { field: Type }`, `Union = | A | B { field: Type }`, `Boundary.op : Input -> Outcome | Rejection`, with any `emits Event` indented two spaces on the next line). Reuse existing domain type names when integrating with existing code, and define every domain type referenced in a contract.
 
 ## Write the blueprint
 
 Write for one-pass human reading. Say each fact once, drop empty sections (never write `Existing code: None`), and match each section to its visual component (see [design-doc-template.md](references/design-doc-template.md) and [worked-example.md](references/worked-example.md)):
 
-1. **Overview and boundaries**: status (`Ready for implementation` or `Provisional`), one-sentence summary, unified `text` blueprint containing `[C4: <System>]`, `[Lifecycle]`, and primary `[Workflow: <Name>]`, out of scope, and existing code and data compatibility with `path:line` anchors when touching existing code.
+1. **Overview and boundaries**: status (`Ready for implementation` or `Provisional`), one-sentence summary, Mermaid views needed for this change (C4 `flowchart LR`, optional Lifecycle `stateDiagram-v2`, and optional Primary Workflow `flowchart TD`), out of scope, and existing code and data compatibility with `path:line` anchors when touching existing code.
 2. **Rules and guarantees**: Markdown table with columns `Rule | Owner | Mechanism | Bypass guard`, one row per rule (`R1..Rn`).
-3. **Tricky scenarios** (omit if none): `[Scenario: <Name> (R#)]` diagrams only for competing updates, repeated requests, or post-commit failure recovery where ordering matters.
-4. **Data shapes and contracts**: one self-contained DMMF model block grouped into value objects and core state, commands/events/rejections, and abstract boundary contracts. Keep field annotations short inline notes (such as `// derived`); never stuff prose paragraphs into code comments or add caller code.
+3. **Tricky scenarios** (omit if none): Mermaid `sequenceDiagram` blocks only for competing updates, repeated requests, or post-commit failure recovery where ordering matters.
+4. **Data shapes and contracts**: one self-contained DMMF `text` model block grouped into value objects and core state, commands/events/rejections, and abstract boundary contracts. Keep field annotations short inline notes (such as `// derived`); never stuff prose paragraphs into code comments or add caller code.
 5. **Key architectural trade-offs**: decision cards for genuinely open choices only, each with a bold decision title, `[low-reversibility]` or `[high-reversibility]` tag, `Trade-off:` line, `Flip when:` line, and an optional `Premise:` line for non-blocking open business branches.
 6. **Verification checklist**: Markdown table with columns `Rule | Check | Expected outcome`, one concrete automated test, type check, or migration check per rule (`R1..Rn`).
 
 Mark the blueprint **Ready for implementation** only when every behavior maps to a boundary and contract, every rule has an owner, mechanism, and check, tricky scenarios walk through with no gaps, and no open decision changes ownership, contracts, stored data, or compatibility. Otherwise mark it **Provisional** and name the open decision, affected parts, and what settles it.
 
-After AI implements the blueprint, the user can run `design-walkthrough` on the resulting diff using the same visual grammar to verify that code matches these rules and boundaries. If the user wants an HTML page, render the blueprint with `answer-me-with-html`.
+After AI implements the blueprint, the user can run `design-walkthrough` on the resulting diff using the same Mermaid visual grammar to verify that code matches these rules and boundaries. If the user wants an HTML page, render the blueprint with `answer-me-with-html`.
 
 ## Revising a design
 

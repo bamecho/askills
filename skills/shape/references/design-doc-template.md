@@ -10,37 +10,68 @@ Summary: [One sentence stating the chosen structure and its core reason.]
 
 ## 1. Overview and boundaries
 
-```text
-[C4: System Name]
-Actors:
-  - Actor: [who initiates the request]
+```mermaid
+flowchart LR
+  Actor(["Actor"])
+  External["ExternalSystem"]:::ext
 
-Inside system:
-  - Entry [Container]: [what Entry validates and builds]
-  - Owner [Domain Owner]: [what state and rules Owner controls]
-  - Store & Outbox [Store]: [what state and events commit atomically]
-  - Downstream [Container]: [what async or secondary effect Downstream runs]
+  subgraph System["System Name"]
+    Entry["Entry API"]
+    Owner["Owner (Domain Owner)"]:::owner
+    Store[("Store & Outbox")]:::store
+    Downstream["Downstream Worker"]
+  end
 
-External systems:
-  - ExternalSystem [External]: [external capability called across the boundary]
+  Actor -->|"PrimaryCommand"| Entry
+  Entry -->|"validated command"| Owner
+  Owner -->|"atomic state + EventName"| Store
+  Store -->|"EventName"| Downstream
+  Downstream -->|"external effect"| External
 
-Flows:
-  Actor -> Entry: PrimaryCommand
-  Entry -> Owner: validated command
-  Owner -> Store & Outbox: atomic state + EventName
-  Store & Outbox -> Downstream: EventName
-  Downstream -> ExternalSystem: external effect
+  classDef owner fill:#E7F3F8,stroke:#529CCA,color:#1F3A4D
+  classDef store fill:#FBF3DB,stroke:#DFAB01,color:#4A3A00
+  classDef ext fill:#F1F1EF,stroke:#9B9A97,color:#37352F
+```
 
-[Lifecycle]
-StateA --(trigger)--> StateB
-       --(trigger)--> StateC --(event)--> EventName
+*[Optional caption when writing in a non-English language: briefly translate English domain or code identifiers used above.]*
 
-[Workflow: PrimaryCommand]
-1. Entry: [validate input boundary -> Command]
-2. Owner: [check rule and decide transition]
-   - reject -> [RejectionUnion]
-   - accept -> [commit StateC + emit EventName]
-3. Downstream: [consume EventName -> settle effect]
+[Include Lifecycle ONLY when the change adds or alters entity states.]
+
+```mermaid
+stateDiagram-v2
+  [*] --> StateA
+  StateA --> StateB : trigger
+  StateA --> StateC : trigger / emit EventName
+  StateB --> [*]
+  StateC --> [*]
+
+  classDef active fill:#E7F3F8,stroke:#529CCA,color:#1F3A4D
+  classDef done fill:#EDF3EC,stroke:#448361,color:#1D3B2A
+  classDef stop fill:#FDEBEC,stroke:#E03E3E,color:#5C1A1A
+  class StateA active
+  class StateB done
+  class StateC stop
+```
+
+[Include Primary Workflow when branching rejections, multi-boundary steps, or async handoffs matter; omit for simple linear flows.]
+
+```mermaid
+flowchart TD
+  S1["1. Entry: validate input -> PrimaryCommand"]
+  S2["2. Owner: check rule and decide transition"]:::owner
+  R["Reject -> Rejection"]:::risk
+  S3["3. Owner: commit StateC + emit EventName"]:::store
+  S4["4. Downstream: consume EventName -> settle effect"]:::safe
+
+  S1 --> S2
+  S2 -->|"reject"| R
+  S2 -->|"accept"| S3
+  S3 --> S4
+
+  classDef owner fill:#E7F3F8,stroke:#529CCA,color:#1F3A4D
+  classDef store fill:#FBF3DB,stroke:#DFAB01,color:#4A3A00
+  classDef risk fill:#FDEBEC,stroke:#E03E3E,color:#5C1A1A
+  classDef safe fill:#EDF3EC,stroke:#448361,color:#1D3B2A
 ```
 
 Out of scope: [what this change does not cover]
@@ -61,17 +92,24 @@ Existing code and data compatibility:
 
 [Include ONLY for competing updates, repeated requests, or post-commit side-effect failures where ordering matters. Omit this entire section if none apply.]
 
-```text
-[Scenario: Competing actions or failure recovery (R#)]
-Path A (ActionA):
-  1. Owner: [step]
-  2. Owner: [guarded transition]
-     - matched -> [outcome]
+```mermaid
+sequenceDiagram
+  participant CallerA as Caller A (ActionA)
+  participant CallerB as Caller B (ActionB)
+  participant Owner as Owner
+  participant Store as Store
 
-Path B (ActionB, concurrent):
-  1. Owner: [stale read or retry]
-  2. Owner: [guarded transition]
-     ! blocked -> [rejection or recovery outcome]
+  CallerA->>Owner: 1. ActionA
+  CallerB->>Owner: 1. ActionB (concurrent)
+  rect rgb(231, 243, 248)
+    Owner->>Store: 2. guarded transition for ActionA
+    Store-->>Owner: matched -> commit outcome
+  end
+  rect rgb(253, 235, 236)
+    Owner->>Store: 2. guarded transition for ActionB
+    Store-->>Owner: 0 matched
+    Note over Owner,Store: ! race: ActionB reloads winning state and rejects
+  end
 ```
 
 ## 4. Data shapes and contracts
