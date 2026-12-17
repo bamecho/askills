@@ -17,7 +17,7 @@ This skill library emphasizes:
 Start here when requirements are unclear or assumptions are hidden.
 
 - **talk** - Align explicit functional requirements through a draft-first brief with concrete scenarios, scope boundaries, and visible assumptions.
-- **interpret** - Understand a rough request, name vague wording with exact domain terms and plain explanations, and stop before acting.
+- **interpret** - Align on the user's real goal and problem across turns until confirmed, then deepen the task with specialist methods and proof and rewrite the prompt before acting.
 - **grilling** - Stress-test plans through relentless questioning. Maps decisions as a tree and works the frontier in rounds.
 - **ambition** - Raise a task's bar by orders of magnitude and rewrite the prompt with a concrete target, rigorous method, and proof.
 
